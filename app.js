@@ -111,10 +111,10 @@ function subline(a,c){const parts=[];if(a.wM&&a.wm)parts.push(`Kleine Welle: ${a
  else if(a.nearest)parts.push(`Nächste ${a.nearest.s===3?'starke':'mittlere'} Zone ${a.nearest.mid>a.px?'darüber':'darunter'}: ${zr(a.nearest,c.ccy)}${Math.abs(a.dist)<0.002?', direkt am Kurs':', '+pct(Math.abs(a.dist),false)+' entfernt'}.`);return parts.join(' ')}
 
 /* ---------- Ansichten ---------- */
-const VIEWS={lage:'v-lage',aktie:'v-aktie',einstellungen:'v-einst'};
-function route(){let v=location.hash.slice(1);if(!VIEWS[v])v='lage';for(const[k,id]of Object.entries(VIEWS))$(id).classList.toggle('on',k===v);
+const VIEWS={lage:'v-lage',aktie:'v-aktie',einstellungen:'v-einst',wissen:'v-wissen'};
+function route(){let[v,sub]=location.hash.slice(1).split('/');if(!VIEWS[v])v='lage';for(const[k,id]of Object.entries(VIEWS))$(id).classList.toggle('on',k===v);
  document.querySelectorAll('.bnav a').forEach(a=>{if(a.getAttribute('href')==='#'+v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});S.view=v;
- if(v==='aktie')renderAktie();scrollTo(0,0)}
+ if(v==='aktie')renderAktie();scrollTo(0,0);if(v==='wissen'&&window.WRG){if(!$('glist').childElementCount)WRG.render($('glist'),$('gq').value);if(sub){$('gq').value='';WRG.render($('glist'),'');WRG.open(sub)}}}
 function setStat(t){$('stat').textContent=t;$('src').textContent=t}
 function render(){renderLage();renderSettings();if(S.view==='aktie')renderAktie()}
 
@@ -202,17 +202,20 @@ function drawChart(c,a){const el=$('chart');cancelAnimationFrame(raf);if(chart){
  let sync=false;const link=(x,y)=>x.timeScale().subscribeVisibleLogicalRangeChange(g=>{if(!g||sync)return;sync=true;y.timeScale().setVisibleLogicalRange(g);sync=false});link(chart,chart2);link(chart2,chart);
  chart.timeScale().setVisibleLogicalRange({from:Math.max(0,bars.length-hist),to:bars.length+vis});
  chart.subscribeClick(pa=>{if(!pa.point)return;const p=series.coordinateToPrice(pa.point.y);if(p==null)return;const z=a.Z.find(z=>p>=z.lo&&p<=z.hi);
-  if(z)$('tap').innerHTML=`<b>Zone ${esc(zr(z,c.ccy))}</b>, ${z.kinds} Quellen: ${esc(z.src.join(', '))}.`;
+  if(z)$('tap').innerHTML=`<b>${esc(zName(z,a))}: ${esc(zr(z,c.ccy))}</b>, ${z.kinds} Quellen: ${esc(z.src.join(', '))}. <a href="#wissen/zone">Was heißt das?</a>`;
   else{const near=a.Z.slice().sort((x,y)=>Math.abs(x.mid-p)-Math.abs(y.mid-p))[0];$('tap').innerHTML=`<b>${esc(nf(p,c.ccy))}</b>${near?`, nächste Zone ${esc(zr(near,c.ccy))} (${pct(near.mid/p-1)})`:''}.`}});
  keyHTML=[S.ov.zones&&'<span><i style="background:var(--sh3)"></i>Zone (dunkler = stärker)</span>',S.ov.maj&&'<span><i style="background:var(--contour)"></i>große Welle</span>',S.ov.min&&'<span><i style="background:#b07a10"></i>kleine Welle</span>',S.ov.prj&&'<span><i style="background:var(--course)"></i>Projektion (gestrichelt)</span>',S.ov.scen&&'<span><i style="background:var(--bull)"></i><i style="background:var(--bear)"></i>Szenario-Pfade</span>',S.ov.ma&&`<span><i style="background:#c27a12"></i>${S.tf==='1D'?'SMA 50':'EMA 9'}</span><span><i style="background:var(--mute)"></i>${S.tf==='1D'?'SMA 200':'EMA 21'}</span>`].filter(Boolean).join('');$('legend').innerHTML=keyHTML;
- const zov=$('zov');let sig='';
+ const zov=$('zov'),zlab=$('zlab');let sig='';
  const loop=()=>{if(!chart||!series)return;const w=el.clientWidth-chart.priceScale('right').width();const ys=zoneList.map(z=>[series.priceToCoordinate(z.hi),series.priceToCoordinate(z.lo),z.s]);
-  const ns=w+'|'+ys.map(y=>y.map(v=>v==null?'x':Math.round(v)).join(',')).join(';');if(ns!==sig){sig=ns;zov.style.width=w+'px';zov.innerHTML=ys.map(([a1,b1,s])=>a1==null||b1==null?'':`<div style="top:${Math.min(a1,b1)}px;height:${Math.max(3,Math.abs(b1-a1))}px;background:var(--sh${s})"></div>`).join('')}
+  const ns=w+'|'+ys.map(y=>y.map(v=>v==null?'x':Math.round(v)).join(',')).join(';');if(ns!==sig){sig=ns;zov.style.width=w+'px';zov.innerHTML=ys.map(([a1,b1,s])=>a1==null||b1==null?'':`<div style="top:${Math.min(a1,b1)}px;height:${Math.max(3,Math.abs(b1-a1))}px;background:var(--sh${s})"></div>`).join('');
+   zlab.style.width=w+'px';const H=el.clientHeight;let lastY=-99;zlab.innerHTML=ys.map((y,i)=>({y:Math.min(y[0]??-1e9,y[1]??-1e9),z:zoneList[i]})).filter(o=>o.y>16&&o.y<H-66).sort((p,q)=>p.y-q.y).map(o=>{if(o.y-lastY<19)return'';lastY=o.y;const n=o.z.src.length,srcs=zShort(o.z.src[0])+(n>1?' +'+(n-1):'');return`<span class="s${o.z.s}" style="top:${Math.round(o.y)}px"><b>${o.z===a.inZone?'Kurs in Zone':o.z.mid>a.px?'Widerstand':'Unterstützung'}:</b> ${esc(srcs)}</span>`}).join('')}
   raf=requestAnimationFrame(loop)};raf=requestAnimationFrame(loop)}
 
 /* ---------- Zonen & Tiefenleiter ---------- */
+function zName(z,a){return(z===a.inZone?'Kurs in Zone':z.mid>a.px?'Widerstand':'Unterstützung')+(z.s===3?', stark':', mittel')}
+function zShort(t){return t.replace(/^(.*) Rücklauf, (große|kleine) Welle/,'Fib $1').replace(/^(.*)-Ziel, (große|kleine) Welle/,'Fib-Ziel $1').replace(/^Punkt (\([^)]*\)), große Welle/,'Wellenziel $1').replace(/^Punkt (\([^)]*\)), kleine Welle/,'Wellenziel $1 klein').replace(/ \((Tag|Stunde)\)/,'').replace(/^(Hoch|Tief) der (großen|kleinen) Welle/,'altes $1')}
 function renderZones(c,a){const Z=a.Z.slice().sort((x,y)=>y.mid-x.mid);
- $('zl').innerHTML=Z.length?Z.map(z=>{const d=z===a.inZone?'hier':pct(z.mid/a.px-1);return`<li><span class="sw" style="background:var(--sh${z.s})"></span><span><b>${esc(zr(z,c.ccy))}</b><br><span class="src">${esc(z.src.join(', '))}</span></span><span class="ds">${z.s===3?'stark':'mittel'}<br>${d}</span></li>`}).join(''):'<li><span></span><span class="src">Keine Zone mit mehreren Quellen in der Nähe.</span><span></span></li>';
+ $('zl').innerHTML=Z.length?Z.map(z=>{const d=z===a.inZone?'hier':pct(z.mid/a.px-1);return`<li><span class="sw" style="background:var(--sh${z.s})"></span><span><span class="zn">${esc(zName(z,a))}</span><b>${esc(zr(z,c.ccy))}</b><br><span class="src">${esc(z.src.join(', '))}</span></span><span class="ds">${z.s===3?'stark':'mittel'}<br>${d}</span></li>`}).join(''):'<li><span></span><span class="src">Keine Zone mit mehreren Quellen in der Nähe.</span><span></span></li>';
  drawLadder(c,a)}
 let ladderRO=null;
 function drawLadder(c,a){const svg=$('ladder');const draw=()=>{const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;const Z=a.Z;
@@ -286,6 +289,7 @@ $('chips').addEventListener('click',e=>{const b=e.target.closest('button[data-id
 $('tf').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.tf=b.dataset.tf;LS.set('tf',S.tf);renderAktie()});
 $('ov').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.ov[b.dataset.ov]=!S.ov[b.dataset.ov];LS.set('ov',S.ov);renderAktie()});
 $('refresh').addEventListener('click',()=>LS.get('key','')?loadLive():(location.hash='einstellungen'));
+$('gq').addEventListener('input',e=>WRG.render($('glist'),e.target.value));
 $('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(S.alarmText||'');$('copied').textContent='Kopiert.'}catch(e){$('copied').textContent='Kopieren ist hier nicht erlaubt. Bitte die Werte abschreiben.'}});
 ['cE','cS','cR'].forEach(id=>$(id).addEventListener('input',()=>{const c=cfg.find(x=>x.id===S.sel),a=A[S.sel];if(!a)return;if(id==='cR'){const r=num($('cR').value);if(r>0)LS.set('risk',r)}else S.calc[c.id]={e:num($('cE').value),s:num($('cS').value)};calcOut(c,a)}));
 $('syms').addEventListener('change',e=>{const t=e.target;if(!t.dataset.f)return;const f=t.dataset.f,c=cfg[+t.dataset.i];let v=t.value.trim();if(f==='fac'){v=parseFloat(v.replace(',','.'));if(!(v>0))v=1;t.value=v}

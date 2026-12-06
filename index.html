@@ -14,7 +14,7 @@
    IDEA: Seekarte. Konfluenz-Zonen sind Untiefen (Tiefenblau, je stärker desto dunkler), Projektionen sind magentafarbene Kurslinien, Alarme sind Bojen
    PICTURE: der Kerzenchart mit Untiefen-Bändern und Kurslinie; dazu die Tiefenleiter aller Zonen relativ zum Kurs
    COLOUR and TYPE: kühles Kartenpapier, Tinte Tiefblau, Untiefen in drei Blaustufen, Magenta als einziger Akzent; Barlow für Bedienung und Zahlen, Source Serif kursiv für Wellen und Lage-Satz
-   LAYOUT: Navigation unten (Lage / Aktie / Einstellungen); Übersicht als Liste, Detail als ruhige Abfolge von Abschnitten */
+   LAYOUT: Navigation unten (Lage / Aktie / Einstellungen / Wissen); Übersicht als Liste, Detail als ruhige Abfolge von Abschnitten */
 :root{color-scheme:light dark;
 --paper:light-dark(#f4f8f8,#0d1b22);--sheet:light-dark(#ffffff,#122630);--ink:light-dark(#102a36,#dce8ec);--mute:light-dark(#587180,#8da5b0);
 --rule:light-dark(#d6e3e7,#21404c);--sh1:light-dark(#e3f1f6,#15333f);--sh2:light-dark(#b9dceb,#1d4c5f);--sh3:light-dark(#7fbcd6,#2b6d87);
@@ -41,7 +41,7 @@ input{font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--rule)
 label{font-size:14px;color:var(--mute);display:block;margin:10px 0 4px}
 
 /* Navigation unten */
-.bnav{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--sheet);border-top:1px solid var(--rule);display:grid;grid-template-columns:repeat(3,1fr);padding-bottom:env(safe-area-inset-bottom)}
+.bnav{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--sheet);border-top:1px solid var(--rule);display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:env(safe-area-inset-bottom)}
 .bnav a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 0 8px;font-size:13px;color:var(--mute);text-decoration:none;min-height:56px}
 .bnav a[aria-current=page]{color:var(--ink);font-weight:600}
 .bnav svg{width:24px;height:24px}
@@ -157,6 +157,26 @@ details{border-top:1px solid var(--rule)}summary{padding:14px 0;font-weight:600;
 .found small{display:block;color:var(--mute);font-size:13px}
 .srch{display:flex;gap:8px}.srch input{flex:1 1 auto;width:auto}.srch .btn{flex:none}
 .err{color:var(--bear);font-size:14px}
+/* Zonen-Beschriftung im Chart */
+#zlab{position:absolute;left:0;top:0;bottom:0;pointer-events:none;z-index:2;overflow:hidden}
+#zlab span{position:absolute;left:6px;max-width:72%;transform:translateY(-100%);font-size:11.5px;line-height:1.25;padding:1px 6px;border-radius:5px;background:color-mix(in srgb,var(--sheet) 86%,transparent);color:var(--contour);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 0 0 1px var(--sh2)}
+#zlab span b{font-weight:600;color:var(--ink)}#zlab span.s3{box-shadow:0 0 0 1.5px var(--sh3)}
+.zl .zn{display:block;font-size:14px;font-weight:600;color:var(--contour)}
+/* Wissen */
+.qhelp{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;margin-left:8px;border-radius:50%;border:1px solid var(--rule);font-size:14px;font-weight:600;color:var(--contour);text-decoration:none;vertical-align:3px}
+.gcat{margin:26px 0 6px;font-size:14px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);font-weight:600}
+.gent{border-top:1px solid var(--rule)}.gent:last-of-type{border-bottom:1px solid var(--rule)}
+.gent summary{list-style:none;display:block;padding:12px 28px 12px 0;position:relative}
+.gent summary::-webkit-details-marker{display:none}
+.gent summary::after{content:'+';position:absolute;right:4px;top:12px;font-size:20px;color:var(--mute);font-weight:400}
+.gent[open] summary::after{content:'–'}
+.gt{display:block;font-size:17px}.gs{display:block;font-size:14px;color:var(--mute);font-weight:400}
+.gbody{padding:0 0 16px;font-size:15.5px}
+.gbody p,.gbody ul,.gbody ol,.gbody table{margin:0 0 10px}.gbody ul,.gbody ol{padding-left:20px}.gbody li{margin-bottom:4px}
+.gbody td:first-child{white-space:nowrap;font-weight:600;padding-right:10px}
+.gsk{display:block;width:100%;max-width:420px;height:auto;margin:4px 0 12px;background:var(--sheet);border:1px solid var(--rule);border-radius:10px}
+.gapp{padding:10px 12px;border-radius:10px;background:var(--sh1);font-size:14.5px}
+.gintro{font-family:var(--serif);font-style:italic;font-size:19px;line-height:1.35;margin:4px 0 14px}
 .foot{font-size:13px;color:var(--mute);padding:24px 0}
 @media (prefers-reduced-motion:no-preference){.view.on{animation:in .18s ease-out}@keyframes in{from{opacity:.4}to{opacity:1}}}
 @media (max-width:420px){.watch button{grid-template-columns:minmax(0,1fr) 84px 78px}.watch svg{width:84px}.calc{grid-template-columns:1fr 1fr}.calc div:last-child{grid-column:1/-1}}
@@ -186,7 +206,7 @@ details{border-top:1px solid var(--rule)}summary{padding:14px 0;font-weight:600;
   <div class="notes" id="aNotes" style="margin-top:14px"></div>
 
   <div class="seg" id="tf" role="group" aria-label="Zeiteinheit"><button data-tf="1h" aria-pressed="true">1 Std</button><button data-tf="4h" aria-pressed="false">4 Std</button><button data-tf="1D" aria-pressed="false">Tag</button></div>
-  <div class="fig"><div id="chart"></div><div id="zov"></div></div>
+  <div class="fig"><div id="chart"></div><div id="zov"></div><div id="zlab"></div></div>
   <div class="rfig"><span class="rlab">RSI 14</span><div id="rsiC"></div></div>
   <p class="tap" id="tap" aria-live="polite">Tippe in den Chart, um zu sehen, was an dieser Stelle liegt.</p>
   <div class="seg small" id="ov" role="group" aria-label="Im Chart zeigen">
@@ -194,24 +214,24 @@ details{border-top:1px solid var(--rule)}summary{padding:14px 0;font-weight:600;
   </div>
   <div class="key" id="legend"></div>
 
-  <section class="sec" style="margin-top:18px"><h2>Zonen</h2>
+  <section class="sec" style="margin-top:18px"><h2>Zonen<a class="qhelp" href="#wissen/zone" aria-label="Was ist eine Zone?">?</a></h2>
     <p class="muted" style="margin-bottom:12px">Wo mehrere Marken zusammenfallen: Fibonacci beider Wellen, projizierte Wellenpunkte, Durchschnitte, frühere Hochs und Tiefs, runde Zahlen. Je dunkler, desto mehr Quellen.</p>
     <div class="ladder"><div class="lfig"><svg id="ladder" role="img" aria-label="Zonen relativ zum Kurs"></svg></div><ul class="zl" id="zl"></ul></div>
   </section>
   <section class="sec"><h2 id="scH">Wenn-Dann für heute</h2><ul class="scen" id="scen"></ul></section>
-  <section class="sec"><h2>Bojen für Trade Republic</h2>
+  <section class="sec"><h2>Bojen für Trade Republic<a class="qhelp" href="#wissen/bojen" aria-label="Was sind Bojen?">?</a></h2>
     <p class="muted" style="margin-bottom:8px">Diese Marken als Preisalarm eintragen: Aktie öffnen, Glocke antippen. Die €-Werte sind umgerechnet und weichen leicht vom Kurs in der App ab.</p>
     <table><thead><tr><th>Alarm</th><th class="num">Kurs</th><th class="num">≈ €</th></tr></thead><tbody id="buoys"></tbody></table>
     <p style="margin-top:12px"><button class="btn" id="copy">Liste kopieren</button> <span class="muted" id="copied" aria-live="polite"></span></p>
   </section>
-  <section class="sec"><h2>Positionsrechner</h2>
+  <section class="sec"><h2>Positionsrechner<a class="qhelp" href="#wissen/crv" aria-label="Stop, Risiko und CRV erklärt">?</a></h2>
     <div class="calc"><div><label for="cE">Einstieg</label><input id="cE" inputmode="decimal"></div><div><label for="cS">Stop</label><input id="cS" inputmode="decimal"></div><div><label for="cR">Risiko in €</label><input id="cR" inputmode="decimal"></div></div>
     <div class="res" id="cOut"></div>
     <p class="muted" style="margin-top:8px" id="cNote"></p>
   </section>
-  <section class="sec"><h2>Wellen</h2><div class="waves" id="waves"></div></section>
+  <section class="sec"><h2>Wellen<a class="qhelp" href="#wissen/elliott" aria-label="Elliott-Wellen erklärt">?</a></h2><div class="waves" id="waves"></div></section>
   <section class="sec"><h2>Nachrichten und Termine</h2><div id="news"></div></section>
-  <section class="sec"><h2>Indikatoren</h2><div class="stats" id="stats"></div>
+  <section class="sec"><h2>Indikatoren<a class="qhelp" href="#wissen/rsi" aria-label="Indikatoren erklärt">?</a></h2><div class="stats" id="stats"></div>
     <details style="margin-top:14px"><summary>Fibonacci im Detail</summary><div class="waves" id="fibs"></div></details>
   </section>
   <p class="foot">Die Elliott-Zählung ist automatisch und heuristisch: ZigZag-Wendepunkte, geprüft gegen die Elliott-Regeln. Projizierte Punkte nutzen typische Fibonacci-Verhältnisse; aussagekräftig sind die Kursniveaus, der Zeitpunkt ist grob geschätzt. Keine Anlageberatung. Charts: <a href="https://www.tradingview.com/">TradingView Lightweight Charts</a>.</p>
@@ -245,16 +265,26 @@ details{border-top:1px solid var(--rule)}summary{padding:14px 0;font-weight:600;
     <p class="muted" style="margin-top:10px">Für Schlagzeilen und Quartalszahlen-Termine von US-Aktien. Kostenloser Schlüssel: finnhub.io, Konto anlegen, Dashboard.</p>
   </section>
 </div></section>
+<!-- ===== Wissen ===== -->
+<section class="view" id="v-wissen" aria-labelledby="hWis"><div class="wrap">
+  <div class="lhead"><h1 id="hWis">Wissen</h1></div>
+  <p class="gintro">Elliott-Wellen, Fibonacci und Indikatoren zum Nachschlagen. Jeder Eintrag sagt auch, wo du ihn in der App findest.</p>
+  <input type="search" id="gq" placeholder="Suchen, z. B. Welle 3, RSI, Rücklauf" aria-label="Im Wissen suchen" autocomplete="off">
+  <div id="glist"></div>
+  <p class="foot">Erklärungen vereinfacht für den Alltag. Keine Anlageberatung.</p>
+</div></section>
 </main>
 
 <nav class="bnav" aria-label="Hauptnavigation">
   <a href="#lage" data-v="lage"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 15c2.5-3 4.5-3 7 0s4.5 3 7 0 3-2 4-2"/><path d="M3 9c2.5-3 4.5-3 7 0s4.5 3 7 0 3-2 4-2" opacity=".5"/></svg>Lage</a>
   <a href="#aktie" data-v="aktie"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 4v16M12 7v10M18 5v12"/><rect x="4" y="8" width="4" height="7" rx="1"/><rect x="10" y="10" width="4" height="4" rx="1"/><rect x="16" y="7" width="4" height="6" rx="1"/></svg>Aktie</a>
   <a href="#einstellungen" data-v="einst"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Einstellungen</a>
+  <a href="#wissen" data-v="wissen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5C6.5 4 9.5 4 12 6c2.5-2 5.5-2 8-.5V19c-2.5-1.5-5.5-1.5-8 .5-2.5-2-5.5-2-8-.5z"/><path d="M12 6v13.5"/></svg>Wissen</a>
 </nav>
 
 <script src="lwc.js"></script>
 <script src="engine.js"></script>
+<script src="glossar.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
