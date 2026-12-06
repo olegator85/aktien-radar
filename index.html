@@ -140,11 +140,12 @@ const LS={get(k,d){try{const v=localStorage.getItem('wr_'+k);return v==null?d:JS
 const DEF=[
  {id:'RKLB',name:'Rocket Lab',sym:'RKLB',ex:'',ccy:'USD',demo:{last:48,wp:[1,1.5,1.22,2.25,1.9,2.6,2.1,2.35,1.98],open:14}},
  {id:'QBTS',name:'D-Wave Quantum',sym:'QBTS',ex:'',ccy:'USD',demo:{last:24,wp:[1,1.7,1.3,2.9,2.3,3.1,2.5,2.75,2.6],open:14}},
- {id:'QNC',name:'Quantum eMotion',sym:'QNC',ex:'TSXV',ccy:'CAD',demo:{last:3.4,wp:[1,1.6,1.25,2.4,1.95,2.2,1.7,1.9,1.75],open:14}},
- {id:'AIR',name:'Airbus',sym:'AIR',ex:'Euronext',ccy:'EUR',demo:{last:205,wp:[1,1.12,1.04,1.26,1.18,1.32,1.22,1.28,1.24],open:8}}];
-let cfg=LS.get('cfg',null);if(!Array.isArray(cfg)||!cfg.length)cfg=DEF.map(d=>({id:d.id,name:d.name,sym:d.sym,ex:d.ex,ccy:d.ccy,fac:1}));
+ {id:'QNC',name:'Quantum eMotion',sym:'QNCCF',ex:'',ccy:'USD',fac:1,demo:{last:2.45,wp:[1,1.6,1.25,2.4,1.95,2.2,1.7,1.9,1.75],open:14}},
+ {id:'AIR',name:'Airbus',sym:'EADSY',ex:'',ccy:'USD',fac:4,demo:{last:59,wp:[1,1.12,1.04,1.26,1.18,1.32,1.22,1.28,1.24],open:8}}];
+let cfg=LS.get('cfg',null);if(!Array.isArray(cfg)||!cfg.length)cfg=DEF.map(d=>({id:d.id,name:d.name,sym:d.sym,ex:d.ex,ccy:d.ccy,fac:d.fac||1}));
 cfg.forEach(c=>{if(!(+c.fac>0))c.fac=1;if(!c.name)c.name=(DEF.find(d=>d.id===c.id)||{}).name||c.sym});
-const saveCfg=()=>LS.set('cfg',cfg);
+cfg.forEach(c=>{if(c.sym==='QNC'&&c.ex==='TSXV')Object.assign(c,{sym:'QNCCF',ex:'',ccy:'USD',fac:1});if(c.sym==='AIR'&&c.ex==='Euronext')Object.assign(c,{sym:'EADSY',ex:'',ccy:'USD',fac:4})});
+const saveCfg=()=>LS.set('cfg',cfg);saveCfg();
 const DEMO_FX={USD:0.86,CAD:0.62,EUR:1};
 let state={err:{},sel:LS.get('sel','RKLB'),tf:'1h',ov:{maj:true,min:true,fib:true,ma:true},data:{},fx:{...DEMO_FX},mode:'demo',stamp:null};
 
