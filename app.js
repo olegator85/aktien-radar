@@ -17,9 +17,10 @@ cfg.forEach(c=>{if(!(+c.fac>0))c.fac=1;if(!c.name)c.name=(DEF.find(d=>d.id===c.i
  if(c.sym==='QNC'&&c.ex==='TSXV')Object.assign(c,{sym:'QNCCF',ex:'',ccy:'USD',fac:1});if(c.sym==='AIR'&&c.ex==='Euronext')Object.assign(c,{sym:'EADSY',ex:'',ccy:'USD',fac:4})});
 const saveCfg=()=>LS.set('cfg',cfg);saveCfg();
 const DEMO_FX={USD:0.86,CAD:0.62,EUR:1};
-const OV_DEF={zones:true,maj:true,min:true,prj:true,scen:true,alt:false,ma:true,fib:false,vol:true};
+const OV_DEF={box:true,kz:true,zones:false,maj:true,min:true,prj:false,scen:false,alt:false,ma:false,fib:false,vol:true};
+if(LS.get('ovv',0)<2){LS.del('ov');LS.set('ovv',2)}
 const S={err:{},sel:LS.get('sel',cfg[0].id),tf:LS.get('tf','1h'),ov:{...OV_DEF,...LS.get('ov',{})},data:{},fx:{...DEMO_FX},mode:'demo',stamp:null,news:{},earn:LS.get('earn',{}),calc:{}};
-const A={};
+const A={};window.__wr={S,A};
 
 /* ---------- Format ---------- */
 const dec=p=>p<1?4:p<10?3:2;
@@ -101,14 +102,51 @@ function scenarios(a,c){const f=p=>nf(p,c.ccy),R1=a.R[0],R2=a.R[1],S1=a.S[0],S2=
  for(const[w,deg]of[[a.wm,'kleine'],[a.wM,'große']])if(w)o.push({k:'x',t:`${w.inv<a.px?'Fällt unter':'Steigt über'} ${f(w.inv)}`,d:`Dann ist die ${deg} Wellenzählung ungültig. Projektionen dieser Zählung nicht mehr verwenden.`});
  if(a.bias<0){const i=o.findIndex(x=>x.k==='s');if(i>0)o.unshift(o.splice(i,1)[0])}return o}
 function buoys(a){const B=[],z=a.inZone,add=(dir,p,why)=>{if(p&&!B.some(b=>Math.abs(b.p-p)<a.atrH*0.3))B.push({dir,p,why})};
+ const pl=lagePlan(a);if(pl){const b=pl.boxes[0];if(b&&pl.state==='vor'){const e=b.up?b.lo:b.hi;add(e>a.px?'über':'unter',e,(b.corr?b.name:'Zielbox')+' erreicht');}
+  if(pl.conf)add(pl.conf.p>a.px?'über':'unter',pl.conf.p,'Bestätigung des Plans');add(pl.inv>a.px?'über':'unter',pl.inv,'Plan ungültig');const n=pl.boxes[1];if(n){const e=n.up?n.lo:n.hi;add(e>a.px?'über':'unter',e,(n.corr?n.name:'Zielbox')+' der nächsten Welle')}}
  if(z){add('über',z.hi,'Zone hält, Ausbruch nach oben');add('unter',z.lo,'Zone bricht')}
  if(a.R[0])add('über',a.R[0].hi,'Ausbruch über die nächste Zone');if(a.R[1])add('über',a.R[1].lo,'nächstes Ziel erreicht');
  if(a.S[0])add('unter',a.S[0].lo,'Bruch der nächsten Zone');if(a.S[1])add('unter',a.S[1].hi,'nächstes Ziel unten erreicht');
- if(a.wm)add(a.wm.inv<a.px?'unter':'über',a.wm.inv,'kleine Zählung ungültig');return B.sort((x,y)=>y.p-x.p)}
+ if(a.wm)add(a.wm.inv<a.px?'unter':'über',a.wm.inv,'kleine Zählung ungültig');return B.slice(0,8).sort((x,y)=>y.p-x.p)}
 function sentence(a){const w=a.wM||a.wm;if(!w)return'Keine eindeutige Wellenzählung.';return`${w.run}: ${w.long}.`}
 function subline(a,c){const parts=[];if(a.wM&&a.wm)parts.push(`Kleine Welle: ${a.wm.run}.`);
  if(a.inZone)parts.push(`Der Kurs steht in einer ${a.inZone.s===3?'starken':'mittleren'} Zone (${zr(a.inZone,c.ccy)}).`);
  else if(a.nearest)parts.push(`Nächste ${a.nearest.s===3?'starke':'mittlere'} Zone ${a.nearest.mid>a.px?'darüber':'darunter'}: ${zr(a.nearest,c.ccy)}${Math.abs(a.dist)<0.002?', direkt am Kurs':', '+pct(Math.abs(a.dist),false)+' entfernt'}.`);return parts.join(' ')}
+
+/* ---------- Plan (Kaufzone, Zielbox, Bestätigung, Ungültig) ---------- */
+const br=(b,ccy)=>nf(b.lo)+'–'+nf(b.hi,ccy);
+const lagePlan=a=>a.planm&&a.planm.boxes.length?a.planm:a.planM&&a.planM.boxes.length?a.planM:null;
+const lageKey=a=>{const pl=lagePlan(a);if(pl){const b=pl.boxes[0];return pl.state==='in'?0:Math.abs((b.lo+b.hi)/2/a.px-1)/(a.atrD/a.px)}return a.dist==null?9:Math.abs(a.dist)/(a.atrD/a.px)};
+const dPct=(p,px)=>pct(p/px-1);
+function planFor(a,deg){const p=deg==='M'?a.planM:a.planm,q=deg==='M'?a.planm:a.planM;return p&&p.boxes.length?p:q&&q.boxes.length?q:null}
+function planTitle(pl,c){const b=pl.boxes[0];if(!b)return pl.run+'.';
+ const st=pl.state==='in'?`Kurs in der ${b.name}`:pl.state==='durch'?`Kurs ${b.up?'über':'unter'} der ${b.name}`:`${b.name} ${br(b,c.ccy)}`;
+ return`${pl.run}. ${st}.`}
+function planText(pl,c,px){const f=p=>nf(p,c.ccy),b=pl.boxes[0],n=pl.boxes[1],o=[];if(!b)return o;
+ if(b.corr){o.push(['Jetzt',pl.state==='vor'?`Welle ${b.lbl} korrigiert. Ihr Ende wird in der ${b.name} erwartet (${b.note}).`:pl.state==='in'?`Der Kurs ist in der ${b.name}. Entscheidend ist ein Schlusskurs, der die Zone hält, nicht nur eine Berührung.`:`Der Kurs ist durch die ${b.name} gelaufen. Die Zählung gilt noch, wird aber schwächer.`]);
+  if(pl.conf)o.push(['Wenn',`${pl.nextUp?'Steigt':'Fällt'} der Kurs ${pl.nextUp?'über':'unter'} ${f(pl.conf.p)}, ist die Korrektur wahrscheinlich vorbei.`])}
+ else{o.push(['Jetzt',pl.state==='vor'?`Welle ${b.lbl} läuft Richtung Zielbox (${b.note}). Rücksetzer gehören dazu.`:pl.state==='in'?`Der Kurs hat die Zielbox erreicht. Hier endet Welle ${b.lbl} häufig: Gewinne absichern.`:`Der Kurs ist ${b.up?'über':'unter'} die Zielbox hinaus. Nicht hinterherlaufen, auf die nächste Korrektur warten.`]);
+  if(pl.conf)o.push(['Wenn',`Ein ${b.up?'neues Hoch über':'neues Tief unter'} ${f(pl.conf.p)} bestätigt, dass die Welle weiterläuft.`])}
+ if(n)o.push(['Danach',n.corr?`Korrektur Welle ${n.lbl} in die ${n.name} ${br(n,c.ccy)}.`:`Welle ${n.lbl} Richtung Zielbox ${br(n,c.ccy)}.`]);
+ o.push(['Ungültig',`${pl.inv<px?'Unter':'Über'} ${f(pl.inv)} stimmt die Zählung nicht mehr.`]);return o}
+function planRows(pl,a,c){const f=p=>nf(p,c.ccy),R=[];
+ pl.boxes.forEach((b,i)=>R.push({p:(b.lo+b.hi)/2,cls:b.corr?'by':'tg',k:b.name,w:b.lbl,v:br(b,c.ccy),d:b.lo<=a.px&&b.hi>=a.px?'hier':dPct(b.mid??(b.lo+b.hi)/2,a.px),run:i===0}));
+ if(pl.conf)R.push({p:pl.conf.p,cls:'cf',k:'Bestätigung',v:(pl.conf.p>a.px?'über ':'unter ')+f(pl.conf.p),d:dPct(pl.conf.p,a.px)});
+ R.push({p:pl.inv,cls:'iv',k:'Ungültig',v:(pl.inv>a.px?'über ':'unter ')+f(pl.inv),d:dPct(pl.inv,a.px)});
+ R.push({p:a.px,cls:'px',k:'Kurs jetzt',v:f(a.px),d:''});return R.sort((x,y)=>y.p-x.p)}
+function planHTML(a,c,deg){const pl=planFor(a,deg),lbl=pl&&pl===a.planM?'Plan · großes Bild (Tag)':'Plan · Nahaufnahme (Stunden)';
+ if(!pl||!pl.boxes.length)return`<div class="plan"><div class="phead"><span>${lbl}</span></div><p class="ptitle">Gerade keine klare Zählung.</p><p class="ptext">Zu wenige eindeutige Wendepunkte. Die Zonen und Szenarien weiter unten gelten trotzdem.</p></div>`;
+ return`<div class="plan"><div class="phead"><span>${lbl}</span><span class="pimp ${pl.impUp?'up':'dn'}">${pl.impUp?'▲ Impuls aufwärts':'▼ Impuls abwärts'}</span></div>
+ <p class="ptitle">${esc(planTitle(pl,c))}</p><ol class="lad">${planRows(pl,a,c).map(r=>`<li class="${r.cls}${r.run?' run':''}"><i></i><span>${esc(r.k)}${r.w?` <small>W${esc(r.w)}</small>`:''}</span><b>${esc(r.v)}</b><em>${esc(r.d)}</em></li>`).join('')}</ol>
+ <dl class="pdl">${planText(pl,c,a.px).map(([h,t])=>`<div><dt>${h}</dt><dd>${esc(t)}</dd></div>`).join('')}</dl></div>`}
+
+/* ---------- Kerzen ---------- */
+function miniCandles(bars,sig){const b=bars.slice(-10),W=10*16,H=56,lo=Math.min(...b.map(x=>x.l)),hi=Math.max(...b.map(x=>x.h)),y=p=>4+(hi-p)/(hi-lo||1)*(H-8);
+ return`<svg viewBox="0 0 ${W} ${H}" class="mc" aria-hidden="true">${b.map((x,i)=>{const cx=i*16+8,age=b.length-1-i,hit=sig.find(k=>k.age===age),col=x.c>=x.o?'var(--bull)':'var(--bear)';
+  return`${hit?`<rect x="${cx-7}" y="1" width="14" height="${H-2}" rx="4" fill="var(--sh1)" stroke="var(--sh3)"/>`:''}<line x1="${cx}" x2="${cx}" y1="${y(x.h).toFixed(1)}" y2="${y(x.l).toFixed(1)}" stroke="${col}" stroke-width="1.4"/><rect x="${cx-4}" y="${y(Math.max(x.o,x.c)).toFixed(1)}" width="8" height="${Math.max(1,y(Math.min(x.o,x.c))-y(Math.max(x.o,x.c))).toFixed(1)}" fill="${col}"/>`}).join('')}</svg>`}
+const AGE=['letzte Kerze','vorletzte Kerze','vor drei Kerzen'];
+function renderKerzen(c,a){const D=S.data[c.id],blk=(t,bars,sig)=>`<div class="kz"><div class="kzh"><b>${t}</b>${miniCandles(bars,sig)}</div>${sig.length?`<ul>${sig.map(k=>`<li class="${k.dir>0?'u':k.dir<0?'d':''}"><span class="kd">${k.dir>0?'▲':k.dir<0?'▼':'◆'}</span><span><b>${esc(k.title)}</b> <small>${AGE[k.age]}</small><br>${esc(k.text)}</span></li>`).join('')}</ul>`:'<p class="muted">Keine auffällige Kerze. Normale Bewegung.</p>'}</div>`;
+ $('kerzen').innerHTML=blk('Stundenkerzen',D.h,a.cH)+blk('Tageskerzen',D.d,a.cD)+'<p class="muted" style="margin-top:6px">Die jüngste Kerze kann sich bis zu ihrem Schluss noch ändern. Muster zählen erst mit dem Schlusskurs.</p>'}
 
 /* ---------- Ansichten ---------- */
 const VIEWS={lage:'v-lage',aktie:'v-aktie',einstellungen:'v-einst',wissen:'v-wissen'};
@@ -123,9 +161,9 @@ const ICON={3:'<svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke
  1:'<svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 18c3-2 5-2 8 0s5 2 8 0" stroke-linecap="round"/></svg>'};
 const noteHTML=(n,who)=>`<div class="note l${n.lvl}">${ICON[n.lvl]}<div>${who?`<span class="who">${esc(who)}</span>`:''}<b>${esc(n.title)}</b><p>${esc(n.text)}</p></div></div>`;
 
-function spark(c,a){const d=S.data[c.id].d.slice(-60),W=104,H=44;const lo=Math.min(...d.map(b=>b.l)),hi=Math.max(...d.map(b=>b.h));const zs=[a.inZone,a.R[0],a.S[0]].filter(Boolean);
+function spark(c,a){const d=S.data[c.id].d.slice(-60),W=104,H=44;const lo=Math.min(...d.map(b=>b.l)),hi=Math.max(...d.map(b=>b.h));const pl=a.planm&&a.planm.boxes.length?a.planm:a.planM,zs=pl&&pl.boxes.length?pl.boxes.map(b=>({lo:b.lo,hi:b.hi,col:b.corr?'var(--org)':'var(--blu)'})):[a.inZone,a.R[0],a.S[0]].filter(Boolean);
  const mn=Math.min(lo,...zs.map(z=>z.lo)),mx=Math.max(hi,...zs.map(z=>z.hi)),y=p=>H-2-(p-mn)/(mx-mn||1)*(H-4),x=i=>i/(d.length-1)*W;
- const bands=zs.map(z=>`<rect x="0" y="${y(z.hi).toFixed(1)}" width="${W}" height="${Math.max(2,y(z.lo)-y(z.hi)).toFixed(1)}" fill="var(--sh${z.s})" opacity=".9"/>`).join('');
+ const bands=zs.map(z=>`<rect x="0" y="${y(z.hi).toFixed(1)}" width="${W}" height="${Math.max(2,y(z.lo)-y(z.hi)).toFixed(1)}" fill="${z.col||'var(--sh'+z.s+')'}" opacity="${z.col?.35:.9}"/>`).join('');
  const pts=d.map((b,i)=>x(i).toFixed(1)+','+y(b.c).toFixed(1)).join(' ');
  return`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${bands}<polyline points="${pts}" fill="none" stroke="var(--ink)" stroke-width="1.4" vector-effect="non-scaling-stroke"/><circle cx="${W-1.5}" cy="${y(last(d).c).toFixed(1)}" r="2.5" fill="var(--course)"/></svg>`}
 const tfg=t=>`<span class="tfg" aria-label="Trend Stunde, 4 Stunden, Tag">${[t.h,t.h4,t.d].map(v=>`<i class="${v>0?'u':v<0?'d':''}"></i>`).join('')}</span>`;
@@ -136,10 +174,11 @@ function renderLage(){const when=S.stamp?S.stamp.toLocaleString('de-DE',{weekday
  setStat((S.mode==='live'?'Live von Twelve Data, Stand ':'Demo-Daten mit erfundenem Verlauf, erzeugt ')+when+(ne?`. ${ne} Aktie${ne>1?'n':''} ohne Daten, siehe Einstellungen.`:'.'));
  const g=[];cfg.forEach(c=>{if(A[c.id])notesFor(c.id).filter(n=>n.lvl===3).forEach(n=>g.push({n,who:c.name}))});
  $('gNotes').innerHTML=g.slice(0,4).map(x=>noteHTML(x.n,x.who)).join('');
- const rows=cfg.map(c=>({c,a:A[c.id]})).sort((x,y)=>{if(!x.a)return 1;if(!y.a)return-1;const dx=x.a.dist==null?9:Math.abs(x.a.dist)/(x.a.atrD/x.a.px),dy=y.a.dist==null?9:Math.abs(y.a.dist)/(y.a.atrD/y.a.px);return dx-dy});
+ const rows=cfg.map(c=>({c,a:A[c.id]})).sort((x,y)=>{if(!x.a)return 1;if(!y.a)return-1;return lageKey(x.a)-lageKey(y.a)});
  $('watch').innerHTML=rows.map(({c,a})=>{if(!a)return`<li><button data-id="${esc(c.id)}" disabled><span><span class="nm">${esc(c.name)}</span></span><span></span><span></span><span class="err">${esc(S.err[c.id]?shortErr(S.err[c.id]):'Keine Daten')}</span></button></li>`;
   const ch=chgOf(c,a),w=a.wm||a.wM,hot=notesFor(c.id).filter(n=>n.lvl===3).length;
-  const dz=a.inZone?`<b>in Zone</b>${a.inZone.s===3?'stark':'mittel'}`:a.nearest?(Math.abs(a.dist)<0.002?'<b>direkt</b>an Zone':`<b>${pct(a.dist)}</b>bis Zone`):'<b>–</b>';
+  const pl=lagePlan(a),b0=pl&&pl.boxes[0];
+  const dz=b0?(pl.state==='in'?`<b class="chip ${b0.corr?'by':'tg'}">${b0.corr?b0.name:'Zielbox'}</b>Kurs drin`:`<b class="${b0.corr?'cby':'ctg'}">${pct(((b0.lo+b0.hi)/2)/a.px-1)}</b>bis ${b0.corr?b0.name:'Zielbox'}`):a.inZone?`<b>in Zone</b>${a.inZone.s===3?'stark':'mittel'}`:a.nearest?(Math.abs(a.dist)<0.002?'<b>direkt</b>an Zone':`<b>${pct(a.dist)}</b>bis Zone`):'<b>–</b>';
   return`<li><button data-id="${esc(c.id)}"><span><span class="nm">${esc(c.name)}${hot?'<span class="dot" title="Hinweis"></span>':''}</span><br><span class="px">${esc(nf(a.px,c.ccy))} <span class="${ch>=0?'up':'dn'}">${pct(ch)}</span></span><br><span class="wv">${w?esc(w.run):''}</span> ${tfg(a.tf)}</span>${spark(c,a)}<span class="dz">${dz}</span></button></li>`}).join('');}
 
 function renderAktie(){if(!A[S.sel]){const f=cfg.find(c=>A[c.id]);if(!f){$('aName').textContent='Keine Kursdaten';$('aSent').textContent='Unter Einstellungen den Schlüssel speichern und „Live laden“ antippen.';return}S.sel=f.id}
@@ -151,10 +190,11 @@ function renderAktie(){if(!A[S.sel]){const f=cfg.find(c=>A[c.id]);if(!f){$('aNam
  $('aTf').innerHTML=`<div><span>Stunde</span>${tw(a.tf.h)}</div><div><span>4 Stunden</span>${tw(a.tf.h4)}</div><div><span>Tag</span>${tw(a.tf.d)}</div>`;
  const ns=notesFor(c.id);$('aNotes').innerHTML=ns.length?ns.slice(0,3).map(n=>noteHTML(n)).join(''):'';
  [...$('tf').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.tf===S.tf));[...$('ov').children].forEach(b=>b.setAttribute('aria-pressed',!!S.ov[b.dataset.ov]));
- drawChart(c,a);renderZones(c,a);renderScen(c,a);renderCalc(c,a);renderWaves(c,a);renderNews(c);renderStats(c,a);loadNews(c)}
+ $('plan').innerHTML=planHTML(a,c,S.tf==='1D'?'M':'m');
+ drawChart(c,a);renderKerzen(c,a);renderZones(c,a);renderScen(c,a);renderCalc(c,a);renderWaves(c,a);renderNews(c);renderStats(c,a);loadNews(c)}
 
 /* ---------- Chart ---------- */
-let chart=null,chart2=null,series=null,raf=0,zoneList=[],keyHTML='';
+let chart=null,chart2=null,series=null,raf=0,zoneList=[],boxList=[],keyHTML='';
 const probe=document.createElement('i');probe.style.display='none';document.body.appendChild(probe);
 const css=v=>{probe.style.color='var('+v+')';return getComputedStyle(probe).color};
 const alpha=(col,a)=>col.replace('rgb(','rgba(').replace(')',','+a+')');
@@ -171,9 +211,11 @@ function drawChart(c,a){const el=$('chart');cancelAnimationFrame(raf);if(chart){
  const rH=S.tf==='1h'?1:S.tf==='4h'?0.25:1/bpdH,rD=S.tf==='1D'?1:S.tf==='4h'?Math.ceil(bpdH/4):bpdH;
  const plan=(pr,srcLen,r)=>{let prev=0;return pr.map(q=>{const sl=Math.max(prev+1,Math.round((q.i-(srcLen-1))*r));prev=sl;return{...q,sl}})};
  const pM=S.ov.prj&&S.ov.maj?plan(a.prM,D.d.length,rD):[],pm=S.ov.prj&&S.ov.min?plan(a.prm,D.h.length,rH):[];
+ const srcN=S.tf==='1D'?D.d.length:D.h.length,pl=S.ov.box?(S.tf==='1D'?a.planM:a.planm):null,bxs=pl?plan(pl.boxes.map(b=>({...b,i:b.i??srcN+10})),srcN,S.tf==='1D'?rD:rH):[];
  const scen=S.ov.scen?scenarios(a,c).filter(s=>s.to&&(s.k==='b'||s.k==='s')):[],sSl=S.tf==='1D'?[4,10]:[6,14];
- const need=Math.min(600,Math.max(0,...pM.map(q=>q.sl),...pm.map(q=>q.sl),scen.length?sSl[1]:0)),fut=need?WR.futTimes(bars,S.tf,need):[];
- series=chart.addCandlestickSeries({upColor:bull,downColor:bear,borderVisible:false,wickUpColor:bull,wickDownColor:bear,priceLineColor:ink});
+ const need=Math.min(600,Math.max(0,bxs.length?34:0,...pM.map(q=>q.sl),...pm.map(q=>q.sl),scen.length?sSl[1]:0)),fut=need?WR.futTimes(bars,S.tf,need):[];
+ const xtra=pl?[...pl.boxes.flatMap(b=>[b.lo,b.hi]),pl.inv,...(pl.conf?[pl.conf.p]:[])].filter(p=>Math.abs(p/bars[bars.length-1].c-1)<0.3):[];
+ series=chart.addCandlestickSeries({autoscaleInfoProvider:o=>{const r=o();if(!r||!xtra.length)return r;return{...r,priceRange:{minValue:Math.min(r.priceRange.minValue,...xtra),maxValue:Math.max(r.priceRange.maxValue,...xtra)}}},upColor:bull,downColor:bear,borderVisible:false,wickUpColor:bull,wickDownColor:bear,priceLineColor:ink});
  series.setData(bars.map(b=>({time:b.t,open:b.o,high:b.h,low:b.l,close:b.c})).concat(fut.map(t=>({time:t}))));
  if(S.ov.vol){const vs=chart.addHistogramSeries({priceScaleId:'vol',priceFormat:{type:'volume'},lastValueVisible:false,priceLineVisible:false});chart.priceScale('vol').applyOptions({scaleMargins:{top:0.84,bottom:0}});
   vs.setData(bars.map(b=>({time:b.t,value:b.v||0,color:alpha(b.c>=b.o?bull:bear,.28)})))}
@@ -186,6 +228,8 @@ function drawChart(c,a){const el=$('chart');cancelAnimationFrame(raf);if(chart){
  if(S.ov.alt){if(S.ov.maj&&a.altM)path(null,a.altM.pts,alpha(contour,.45),mapMaj,1,true,1);if(S.ov.min&&a.altm)path(null,a.altm.pts,alpha(css('--mute'),.6),p=>snap(p.t),1,false,1)}
  if(S.ov.maj)a.cM?path(a.cM,a.PM.slice(a.PM.indexOf(a.cM.pts[0])),contour,mapMaj,3,true):path(null,a.PM.slice(-8),alpha(contour,.6),mapMaj,1.5,true,2);
  if(S.ov.min)a.cm?path(a.cm,a.Pm.slice(Math.max(0,a.Pm.indexOf(a.cm.pts[0])-2)),'#b07a10',p=>snap(p.t),2,false):path(null,a.Pm.slice(-8),'rgba(176,122,16,.6)',p=>snap(p.t),1.5,false,2);
+ if(S.ov.kz){const KS={zhold:'Zone hält',zrej:'Abweisung',engB:'Engulfing',engS:'Engulfing',hammer:'Hammer',hang:'Hängender Mann',wickL:'Docht',wickU:'Docht',star:'Sternschnuppe',invh:'Umg. Hammer',doji:'Doji',bigB:'Kraftkerze',bigS:'Kraftkerze',inside:'Innenstab',three:'3 in Folge'};
+  const sig=S.tf==='1h'?a.cH:S.tf==='1D'?a.cD:WR.candles(bars,a.Z,'4 Std');sig.forEach(k=>{const b=bars[bars.length-1-k.age];if(b)mk.push({time:b.t,position:k.dir>0?'belowBar':'aboveBar',color:k.dir>0?bull:k.dir<0?bear:mute,shape:k.dir>0?'arrowUp':k.dir<0?'arrowDown':'circle',size:0.8,text:KS[k.key]||k.title})})}
  mk.sort((x,y)=>x.time-y.time);series.setMarkers(mk);
  const lb=last(bars),drawP=(pp,col,big)=>{pp=pp.filter(q=>q.sl>=1&&q.sl<=fut.length);if(!pp.length)return;const ls=chart.addLineSeries({color:col,lineWidth:big?2:1,lineStyle:2,...(big&&S.tf!=='1D'?{autoscaleInfoProvider:()=>{const v=pp.map(q=>q.p).concat(lb.c);return{priceRange:{minValue:Math.max(Math.min(...v),lb.c*.9),maxValue:Math.min(Math.max(...v),lb.c*1.1)}}}}:{}),priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
   ls.setData([{time:lb.t,value:lb.c},...pp.map(q=>({time:fut[q.sl-1],value:q.p}))]);ls.setMarkers(pp.map(q=>({time:fut[q.sl-1],position:q.up?'aboveBar':'belowBar',color:col,shape:big?'circle':'square',size:big?1:0.5,text:'('+q.lbl+')'})))};
@@ -193,8 +237,10 @@ function drawChart(c,a){const el=$('chart');cancelAnimationFrame(raf);if(chart){
  scen.forEach(s=>{const pts=[{time:lb.t,value:lb.c}];s.to.forEach((p,i)=>{if(p&&fut[sSl[i]-1])pts.push({time:fut[sSl[i]-1],value:p})});if(pts.length>1)chart.addLineSeries({color:alpha(s.k==='b'?bull:bear,.75),lineWidth:2,lineStyle:1,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false}).setData(pts)});
  if(S.ov.fib){const f=S.tf==='1D'?a.fM:a.fm;if(f)f.ret.concat(f.ext).forEach(x=>series.createPriceLine({price:x.p,color:alpha(course,.5),lineWidth:1,lineStyle:3,axisLabelVisible:false,title:''}))}
  zoneList=S.ov.zones?a.Z:[];
- a.wm&&series.createPriceLine({price:a.wm.inv,color:alpha(course,.8),lineWidth:1,lineStyle:1,axisLabelVisible:true,title:'ungültig'});
- const hist=S.tf==='1h'?120:S.tf==='4h'?110:160,pv=S.tf==='1D'?pM:pm,vis=Math.min(Math.round(hist*0.35),Math.max(4,...pv.map(q=>q.sl+3),scen.length?sSl[1]+2:0));
+ if(pl){series.createPriceLine({price:pl.inv,color:bear,lineWidth:1.5,lineStyle:0,axisLabelVisible:true,title:'ungültig'});if(pl.conf)series.createPriceLine({price:pl.conf.p,color:bull,lineWidth:1.5,lineStyle:0,axisLabelVisible:true,title:'Bestätigung'})}
+ else if(a.wm)series.createPriceLine({price:a.wm.inv,color:alpha(course,.8),lineWidth:1,lineStyle:1,axisLabelVisible:true,title:'ungültig'});
+ boxList=bxs;
+ const hist=bxs.length?(S.tf==='1h'?80:S.tf==='4h'?70:120):(S.tf==='1h'?120:S.tf==='4h'?110:160),pv=S.tf==='1D'?pM:pm,vis=Math.min(Math.round(hist*0.45),Math.max(4,bxs.length?32:0,...pv.map(q=>q.sl+3),scen.length?sSl[1]+2:0));
  const r=WR.rsi(bars.map(b=>b.c));
  chart2=LightweightCharts.createChart($('rsiC'),{...base,layout:{...base.layout,attributionLogo:false},grid:{vertLines:{color:alpha(rule,.6)},horzLines:{visible:false}},rightPriceScale:{borderColor:rule,minimumWidth:76,scaleMargins:{top:0.12,bottom:0.08}},timeScale:{visible:false,rightOffset:4},localization:{locale:'de-DE',priceFormatter:p=>p.toFixed(0)}});
  const rs=chart2.addLineSeries({color:contour,lineWidth:1,priceLineVisible:false,lastValueVisible:true,autoscaleInfoProvider:()=>({priceRange:{minValue:10,maxValue:90}})});
@@ -204,10 +250,14 @@ function drawChart(c,a){const el=$('chart');cancelAnimationFrame(raf);if(chart){
  chart.subscribeClick(pa=>{if(!pa.point)return;const p=series.coordinateToPrice(pa.point.y);if(p==null)return;const z=a.Z.find(z=>p>=z.lo&&p<=z.hi);
   if(z)$('tap').innerHTML=`<b>${esc(zName(z,a))}: ${esc(zr(z,c.ccy))}</b>, ${z.kinds} Quellen: ${esc(z.src.join(', '))}. <a href="#wissen/zone">Was heißt das?</a>`;
   else{const near=a.Z.slice().sort((x,y)=>Math.abs(x.mid-p)-Math.abs(y.mid-p))[0];$('tap').innerHTML=`<b>${esc(nf(p,c.ccy))}</b>${near?`, nächste Zone ${esc(zr(near,c.ccy))} (${pct(near.mid/p-1)})`:''}.`}});
- keyHTML=[S.ov.zones&&'<span><i style="background:var(--sh3)"></i>Zone (dunkler = stärker)</span>',S.ov.maj&&'<span><i style="background:var(--contour)"></i>große Welle</span>',S.ov.min&&'<span><i style="background:#b07a10"></i>kleine Welle</span>',S.ov.prj&&'<span><i style="background:var(--course)"></i>Projektion (gestrichelt)</span>',S.ov.scen&&'<span><i style="background:var(--bull)"></i><i style="background:var(--bear)"></i>Szenario-Pfade</span>',S.ov.ma&&`<span><i style="background:#c27a12"></i>${S.tf==='1D'?'SMA 50':'EMA 9'}</span><span><i style="background:var(--mute)"></i>${S.tf==='1D'?'SMA 200':'EMA 21'}</span>`].filter(Boolean).join('');$('legend').innerHTML=keyHTML;
- const zov=$('zov'),zlab=$('zlab');let sig='';
- const loop=()=>{if(!chart||!series)return;const w=el.clientWidth-chart.priceScale('right').width();const ys=zoneList.map(z=>[series.priceToCoordinate(z.hi),series.priceToCoordinate(z.lo),z.s]);
-  const ns=w+'|'+ys.map(y=>y.map(v=>v==null?'x':Math.round(v)).join(',')).join(';');if(ns!==sig){sig=ns;zov.style.width=w+'px';zov.innerHTML=ys.map(([a1,b1,s])=>a1==null||b1==null?'':`<div style="top:${Math.min(a1,b1)}px;height:${Math.max(3,Math.abs(b1-a1))}px;background:var(--sh${s})"></div>`).join('');
+ keyHTML=[pl&&'<span><i style="background:var(--org)"></i>'+(pl.impUp?'Kaufzone':'Verkaufszone')+'</span><span><i style="background:var(--blu)"></i>Zielbox</span><span><i style="background:var(--bull);height:2px"></i>Bestätigung</span><span><i style="background:var(--bear);height:2px"></i>Ungültig</span>',S.ov.kz&&'<span>▲▼ Kerzen-Signal</span>',S.ov.zones&&'<span><i style="background:var(--sh3)"></i>Zone (dunkler = stärker)</span>',S.ov.maj&&'<span><i style="background:var(--contour)"></i>große Welle</span>',S.ov.min&&'<span><i style="background:#b07a10"></i>kleine Welle</span>',S.ov.prj&&'<span><i style="background:var(--course)"></i>Projektion (gestrichelt)</span>',S.ov.scen&&'<span><i style="background:var(--bull)"></i><i style="background:var(--bear)"></i>Szenario-Pfade</span>',S.ov.ma&&`<span><i style="background:#c27a12"></i>${S.tf==='1D'?'SMA 50':'EMA 9'}</span><span><i style="background:var(--mute)"></i>${S.tf==='1D'?'SMA 200':'EMA 21'}</span>`].filter(Boolean).join('');$('legend').innerHTML=keyHTML;
+ const zov=$('zov'),zlab=$('zlab'),bov=$('bov');let sig='';
+ const loop=()=>{if(!chart||!series)return;const w=el.clientWidth-chart.priceScale('right').width();if(w<=0||!el.clientHeight){raf=requestAnimationFrame(loop);return}const ys=zoneList.map(z=>[series.priceToCoordinate(z.hi),series.priceToCoordinate(z.lo),z.s]);
+  const ts=chart.timeScale(),vr=ts.getVisibleLogicalRange(),L0=bars.length-1,av=vr?Math.max(8,vr.to-L0):30,X=[[L0-0.15*av,L0+0.45*av],[L0+0.42*av,L0+av]].map(q=>q.map(Math.round)),bx=boxList.map((b,k)=>[ts.logicalToCoordinate(X[k][0]),ts.logicalToCoordinate(X[k][1]),series.priceToCoordinate(b.hi),series.priceToCoordinate(b.lo)]);
+  const ns=w+'|'+ys.map(y=>y.map(v=>v==null?'x':Math.round(v)).join(',')).join(';')+'|'+bx.map(y=>y.map(v=>v==null?'x':Math.round(v)).join(',')).join(';');if(ns!==sig){sig=ns;
+   const lc=[ts.logicalToCoordinate(bars.length-1),series.priceToCoordinate(bars[bars.length-1].c)],pts=[lc,...bx.map(([x1,x2,y1,y2],i)=>[(x1+x2)/2,boxList[i].corr?Math.max(y1,y2)-Math.abs(y2-y1)*0.35:Math.min(y1,y2)+Math.abs(y2-y1)*0.35])].filter(q=>q.every(v=>v!=null));
+   bov.style.width=w+'px';bov.innerHTML=(pts.length>1?`<svg class="bpath" width="${w}" height="${el.clientHeight}"><polyline points="${pts.map(q=>q.map(v=>v.toFixed(1)).join(',')).join(' ')}"/>${pts.slice(1).map(q=>`<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="3.5"/>`).join('')}</svg>`:'')+bx.map(([x1,x2,y1,y2],i)=>{if([x1,x2,y1,y2].some(v=>v==null))return'';const b=boxList[i],L=Math.max(0,Math.min(x1,w)),R=Math.min(w,x2);if(R-L<4)return'';const T=Math.min(y1,y2),Hh=Math.max(6,Math.abs(y2-y1));
+    return`<div class="bx ${b.corr?'by':'tg'}${i===0?' run':''}" style="left:${L}px;width:${R-L}px;top:${T}px;height:${Hh}px"><span>${esc(R-L<78?({Kaufzone:'Kauf',Verkaufszone:'Verkauf',Zielbox:'Ziel'})[b.name]:b.name)} ${esc(b.lbl)}</span></div>`}).join('');zov.style.width=w+'px';zov.innerHTML=ys.map(([a1,b1,s])=>a1==null||b1==null?'':`<div style="top:${Math.min(a1,b1)}px;height:${Math.max(3,Math.abs(b1-a1))}px;background:var(--sh${s})"></div>`).join('');
    zlab.style.width=w+'px';const H=el.clientHeight;let lastY=-99;zlab.innerHTML=ys.map((y,i)=>({y:Math.min(y[0]??-1e9,y[1]??-1e9),z:zoneList[i]})).filter(o=>o.y>16&&o.y<H-66).sort((p,q)=>p.y-q.y).map(o=>{if(o.y-lastY<19)return'';lastY=o.y;const n=o.z.src.length,srcs=zShort(o.z.src[0])+(n>1?' +'+(n-1):'');return`<span class="s${o.z.s}" style="top:${Math.round(o.y)}px"><b>${o.z===a.inZone?'Kurs in Zone':o.z.mid>a.px?'Widerstand':'Unterstützung'}:</b> ${esc(srcs)}</span>`}).join('')}
   raf=requestAnimationFrame(loop)};raf=requestAnimationFrame(loop)}
 

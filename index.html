@@ -7,6 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Wellen-Radar</title>
+<script>document.documentElement.dataset.ui='c'</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@1,8..60,400;1,8..60,600&display=swap" rel="stylesheet">
 <style>
@@ -14,11 +15,12 @@
    IDEA: Seekarte. Konfluenz-Zonen sind Untiefen (Tiefenblau, je stärker desto dunkler), Projektionen sind magentafarbene Kurslinien, Alarme sind Bojen
    PICTURE: der Kerzenchart mit Untiefen-Bändern und Kurslinie; dazu die Tiefenleiter aller Zonen relativ zum Kurs
    COLOUR and TYPE: kühles Kartenpapier, Tinte Tiefblau, Untiefen in drei Blaustufen, Magenta als einziger Akzent; Barlow für Bedienung und Zahlen, Source Serif kursiv für Wellen und Lage-Satz
-   LAYOUT: Navigation unten (Lage / Aktie / Einstellungen / Wissen); Übersicht als Liste, Detail als ruhige Abfolge von Abschnitten */
+   LAYOUT: Navigation unten (Lage / Aktie / Einstellungen / Wissen); Aktie: Chart zuerst, darunter der Plan (Kaufzone orange, Zielbox blau, Bestätigung grün, Ungültig rot), dann Kerzen, Hinweise, Details. Karten weich mit Schatten */
 :root{color-scheme:light dark;
 --paper:light-dark(#f4f8f8,#0d1b22);--sheet:light-dark(#ffffff,#122630);--ink:light-dark(#102a36,#dce8ec);--mute:light-dark(#587180,#8da5b0);
 --rule:light-dark(#d6e3e7,#21404c);--sh1:light-dark(#e3f1f6,#15333f);--sh2:light-dark(#b9dceb,#1d4c5f);--sh3:light-dark(#7fbcd6,#2b6d87);
 --contour:light-dark(#2c6c8c,#7cc0db);--course:light-dark(#b0207a,#ea72ba);--bull:light-dark(#1d8657,#43c189);--bear:light-dark(#c23a2e,#f06b5f);
+--org:light-dark(#e07b12,#f29a3c);--blu:light-dark(#2a72c9,#5aa2f0);
 --serif:'Source Serif 4',Georgia,serif;--sans:Barlow,'Segoe UI',system-ui,sans-serif}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -177,6 +179,58 @@ details{border-top:1px solid var(--rule)}summary{padding:14px 0;font-weight:600;
 .gsk{display:block;width:100%;max-width:420px;height:auto;margin:4px 0 12px;background:var(--sheet);border:1px solid var(--rule);border-radius:10px}
 .gapp{padding:10px 12px;border-radius:10px;background:var(--sh1);font-size:14.5px}
 .gintro{font-family:var(--serif);font-style:italic;font-size:19px;line-height:1.35;margin:4px 0 14px}
+/* Plan */
+#tf{align-items:center}
+#v-aktie .wrap{display:flex;flex-direction:column}#v-aktie .wrap>*{order:10}
+#v-aktie .wrap>.chips{order:0}#v-aktie .wrap>.ahead{order:1}#v-aktie .wrap>#tf{order:2}
+:root:not([data-ui=a]) #v-aktie .wrap>.fig{order:3}:root:not([data-ui=a]) #v-aktie .wrap>.rfig{order:4}:root:not([data-ui=a]) #v-aktie .wrap>#tap{order:5}:root:not([data-ui=a]) #v-aktie .wrap>#plan{order:6;margin-bottom:12px}:root:not([data-ui=a]) #v-aktie .wrap>#ov{order:7}:root:not([data-ui=a]) #v-aktie .wrap>#legend{order:8}
+:root:not([data-ui=a]) .sub{display:none}
+/* Variante C: modern, weich, Glas */
+:root[data-ui=c]{--paper:light-dark(#eef3f6,#0a141a);--sheet:light-dark(#ffffff,#13212a);--rule:light-dark(#dfe7ec,#1f3440)}
+:root[data-ui=c] body{background:radial-gradient(120% 60% at 100% 0%,light-dark(#e2eef6,#10232e) 0%,transparent 60%),var(--paper)}
+:root[data-ui=c] .plan,:root[data-ui=c] .kz,:root[data-ui=c] .note,:root[data-ui=c] .scen li,:root[data-ui=c] .wcard,:root[data-ui=c] .stk,:root[data-ui=c] .tfs{border-color:transparent;border-radius:20px;box-shadow:0 1px 2px rgb(0 0 0/.05),0 8px 28px light-dark(rgb(16 42 54/.08),rgb(0 0 0/.35))}
+:root[data-ui=c] .fig{border-radius:20px 20px 0 0;border-color:transparent;box-shadow:0 8px 28px light-dark(rgb(16 42 54/.08),rgb(0 0 0/.35))}:root[data-ui=c] .rfig{border-radius:0 0 20px 20px;border-color:transparent}
+:root[data-ui=c] .sec{border-top:0}:root[data-ui=c] .sec h2{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+:root[data-ui=c] .seg{background:light-dark(#e3ebf0,#16262f);padding:4px;border-radius:14px;gap:2px;width:max-content;max-width:100%}
+:root[data-ui=c] .seg button{border:0;border-radius:10px;min-height:36px}:root[data-ui=c] .seg button[aria-pressed=true]{background:var(--sheet);color:var(--ink);box-shadow:0 1px 3px rgb(0 0 0/.15)}
+:root[data-ui=c] #ov{width:auto;background:none;padding:0}:root[data-ui=c] #ov button{background:light-dark(#e3ebf0,#16262f)}:root[data-ui=c] #ov button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+:root[data-ui=c] .bnav{background:color-mix(in srgb,var(--sheet) 78%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+:root[data-ui=c] .bnav a[aria-current=page] svg{background:color-mix(in srgb,var(--course) 14%,transparent);border-radius:999px;padding:3px 14px;width:52px;height:30px;box-sizing:border-box}
+:root[data-ui=c] .chips{background:color-mix(in srgb,var(--paper) 80%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+:root[data-ui=c] .chips button{border:0;box-shadow:0 1px 3px rgb(0 0 0/.08)}
+:root[data-ui=c] .big{font-size:clamp(40px,12vw,54px);letter-spacing:-.02em}
+:root[data-ui=c] .watch{border-top:0;display:grid;gap:10px}:root[data-ui=c] .watch li{border:0;background:var(--sheet);border-radius:18px;padding:0 14px;box-shadow:0 1px 2px rgb(0 0 0/.05),0 6px 20px light-dark(rgb(16 42 54/.07),rgb(0 0 0/.3))}
+.plan{background:var(--sheet);border:1px solid var(--rule);border-radius:16px;padding:14px 14px 12px}
+.phead{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--mute)}
+.pimp{font-weight:600}
+.ptitle{font-family:var(--serif);font-style:italic;font-size:21px;line-height:1.25;margin:6px 0 10px;text-wrap:balance}
+.lad{list-style:none;margin:0 0 10px;padding:0;border-left:2px solid var(--rule);margin-left:6px}
+.lad li{display:grid;grid-template-columns:minmax(0,1fr) auto 4.4em;gap:8px;align-items:baseline;padding:7px 0 7px 14px;position:relative;font-size:15px}
+.lad li i{position:absolute;left:-7px;top:12px;width:12px;height:12px;border-radius:3px;background:var(--rule)}
+.lad li b{white-space:nowrap;font-weight:600}.lad li em{font-style:normal;color:var(--mute);font-size:13px;text-align:right;white-space:nowrap}
+.lad .tg i{background:var(--blu)}.lad .by i{background:var(--org)}.lad .cf i{background:var(--bull);height:4px;top:16px}.lad .iv i{background:var(--bear);height:4px;top:16px}
+.lad .px{color:var(--ink);font-weight:600}.lad .px i{background:var(--course);border-radius:50%}
+.lad .tg span{color:var(--blu)}.lad .by span{color:var(--org)}.lad .cf span{color:var(--bull)}.lad .iv span{color:var(--bear)}
+.ptext{font-size:15px;color:var(--mute)}
+.pdl{margin:0;display:grid;gap:6px}.pdl div{display:grid;grid-template-columns:4.6em minmax(0,1fr);gap:8px;font-size:15px}.pdl dt{font-weight:600;color:var(--ink)}.pdl dd{margin:0;color:var(--mute)}
+#bov{position:absolute;left:0;top:0;bottom:0;pointer-events:none;z-index:1;overflow:hidden}
+.bx{position:absolute;border:1.5px solid;border-radius:3px}
+.bx.by{border-color:var(--org);background:color-mix(in srgb,var(--org) 18%,transparent)}
+.bpath{position:absolute;left:0;top:0;overflow:visible}.bpath polyline{fill:none;stroke:var(--course);stroke-width:2;stroke-dasharray:6 5;stroke-linejoin:round}.bpath circle{fill:var(--course)}
+.chip{display:inline-block;padding:2px 8px;border-radius:999px;font-size:13px!important;color:#fff}.chip.by{background:var(--org)}.chip.tg{background:var(--blu)}.cby{color:var(--org)}.ctg{color:var(--blu)}
+.lad li small{font-size:11px;font-weight:600;color:var(--mute);border:1px solid var(--rule);border-radius:5px;padding:0 4px;margin-left:2px}
+.bx.tg{border-color:var(--blu);background:color-mix(in srgb,var(--blu) 16%,transparent)}
+.bx:not(.run){border-style:dashed}
+.bx span{position:absolute;left:4px;top:2px;font-size:11px;font-weight:600;white-space:nowrap;padding:0 4px;border-radius:4px;background:color-mix(in srgb,var(--sheet) 80%,transparent)}
+.bx.by span{color:var(--org)}.bx.tg span{color:var(--blu)}
+/* Kerzen */
+.kz{background:var(--sheet);border:1px solid var(--rule);border-radius:14px;padding:12px 14px;margin-bottom:10px}
+.kzh{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}
+.mc{width:160px;height:56px;flex:none}
+.kz ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.kz li{display:grid;grid-template-columns:18px minmax(0,1fr);gap:8px;font-size:15px;color:var(--mute)}
+.kz li b{color:var(--ink)}.kz li small{font-size:12.5px}
+.kd{font-size:14px;line-height:1.5}.kz li.u .kd{color:var(--bull)}.kz li.d .kd{color:var(--bear)}
 .foot{font-size:13px;color:var(--mute);padding:24px 0}
 @media (prefers-reduced-motion:no-preference){.view.on{animation:in .18s ease-out}@keyframes in{from{opacity:.4}to{opacity:1}}}
 @media (max-width:420px){.watch button{grid-template-columns:minmax(0,1fr) 84px 78px}.watch svg{width:84px}.calc{grid-template-columns:1fr 1fr}.calc div:last-child{grid-column:1/-1}}
@@ -190,7 +244,7 @@ details{border-top:1px solid var(--rule)}summary{padding:14px 0;font-weight:600;
   <p class="stat" id="stat">Lade …</p>
   <div class="notes" id="gNotes"></div>
   <ol class="watch" id="watch" aria-label="Beobachtete Aktien" style="margin-top:14px"></ol>
-  <p class="muted" style="margin-top:10px">Sortiert nach Nähe zur nächsten starken Zone. Die Kästchen zeigen den Trend für Stunde, 4 Stunden und Tag.</p>
+  <p class="muted" style="margin-top:10px">Oben steht, was gerade in einer Kaufzone oder Zielbox ist oder ihr am nächsten kommt. Die Kästchen zeigen den Trend für Stunde, 4 Stunden und Tag.</p>
 </div></section>
 
 <!-- ===== Aktie ===== -->
@@ -203,18 +257,20 @@ details{border-top:1px solid var(--rule)}summary{padding:14px 0;font-weight:600;
     <p class="sub" id="aSub"></p>
     <div class="tfs" id="aTf"></div>
   </div>
-  <div class="notes" id="aNotes" style="margin-top:14px"></div>
-
-  <div class="seg" id="tf" role="group" aria-label="Zeiteinheit"><button data-tf="1h" aria-pressed="true">1 Std</button><button data-tf="4h" aria-pressed="false">4 Std</button><button data-tf="1D" aria-pressed="false">Tag</button></div>
-  <div class="fig"><div id="chart"></div><div id="zov"></div><div id="zlab"></div></div>
+  
+  <div class="seg" id="tf" role="group" aria-label="Zeiteinheit"><button data-tf="1h" aria-pressed="true">1 Std</button><button data-tf="4h" aria-pressed="false">4 Std</button><button data-tf="1D" aria-pressed="false">Tag</button><a class="qhelp" href="#wissen/plan" aria-label="Wie lese ich Chart und Plan?">?</a></div>
+  <div class="fig"><div id="chart"></div><div id="zov"></div><div id="bov"></div><div id="zlab"></div></div>
   <div class="rfig"><span class="rlab">RSI 14</span><div id="rsiC"></div></div>
   <p class="tap" id="tap" aria-live="polite">Tippe in den Chart, um zu sehen, was an dieser Stelle liegt.</p>
   <div class="seg small" id="ov" role="group" aria-label="Im Chart zeigen">
-    <button data-ov="zones" aria-pressed="true">Zonen</button><button data-ov="maj" aria-pressed="true">Große Welle</button><button data-ov="min" aria-pressed="true">Kleine Welle</button><button data-ov="prj" aria-pressed="true">Projektion</button><button data-ov="scen" aria-pressed="true">Szenarien</button><button data-ov="alt" aria-pressed="false">Alternative</button><button data-ov="ma" aria-pressed="true">Gleitende Ø</button><button data-ov="fib" aria-pressed="false">Fibonacci-Linien</button><button data-ov="vol" aria-pressed="true">Volumen</button>
+    <button data-ov="box" aria-pressed="true">Boxen</button><button data-ov="kz" aria-pressed="true">Kerzen-Signale</button><button data-ov="zones" aria-pressed="true">Zonen</button><button data-ov="maj" aria-pressed="true">Große Welle</button><button data-ov="min" aria-pressed="true">Kleine Welle</button><button data-ov="prj" aria-pressed="true">Projektion</button><button data-ov="scen" aria-pressed="true">Szenarien</button><button data-ov="alt" aria-pressed="false">Alternative</button><button data-ov="ma" aria-pressed="true">Gleitende Ø</button><button data-ov="fib" aria-pressed="false">Fibonacci-Linien</button><button data-ov="vol" aria-pressed="true">Volumen</button>
   </div>
   <div class="key" id="legend"></div>
+  <div id="plan"></div>
 
-  <section class="sec" style="margin-top:18px"><h2>Zonen<a class="qhelp" href="#wissen/zone" aria-label="Was ist eine Zone?">?</a></h2>
+  <section class="sec" style="margin-top:18px"><h2>Letzte Kerzen<a class="qhelp" href="#wissen/kerzenmuster" aria-label="Kerzenmuster erklärt">?</a></h2><div id="kerzen"></div></section>
+  <section class="sec"><h2>Hinweise</h2><div class="notes" id="aNotes"></div></section>
+  <section class="sec"><h2>Zonen<a class="qhelp" href="#wissen/zone" aria-label="Was ist eine Zone?">?</a></h2>
     <p class="muted" style="margin-bottom:12px">Wo mehrere Marken zusammenfallen: Fibonacci beider Wellen, projizierte Wellenpunkte, Durchschnitte, frühere Hochs und Tiefs, runde Zahlen. Je dunkler, desto mehr Quellen.</p>
     <div class="ladder"><div class="lfig"><svg id="ladder" role="img" aria-label="Zonen relativ zum Kurs"></svg></div><ul class="zl" id="zl"></ul></div>
   </section>

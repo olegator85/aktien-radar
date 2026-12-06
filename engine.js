@@ -66,6 +66,55 @@ const FR=[0.236,0.382,0.5,0.618,0.786],FX=[1.272,1.618];
 function fib(P){const m=P.length;if(m<2)return null;const a=P[m-2],b=P[m-1],r=b.p-a.p;return{a,b,ret:FR.map(f=>({f,p:b.p-r*f})),ext:FX.map(f=>({f,p:a.p+r*f}))}}
 const pc=f=>(f*100).toLocaleString('de-DE',{maximumFractionDigits:1})+' %';
 
+/* ---------- Plan im Stil "Kaufzone / Zielbox" ---------- */
+// Box, in der Welle j wahrscheinlich endet. v: bekannte Wellenpunkte 0..j-1, d: Richtung des Impulses
+const BOXN={2:'50–78,6 % Rücklauf von Welle 1',3:'1,618–2 × Welle 1',4:'23,6–38,2 % Rücklauf von Welle 3',5:'0,618–1 × Welle 1',6:'38,2–50 % Rücklauf des Impulses',7:'50–78,6 % Erholung von Welle A',8:'Welle C = 1–1,618 × Welle A'};
+function boxFor(j,v,d,cur){const L=(a,b)=>Math.abs(v[b]-v[a]);let r,note=BOXN[j];
+ if(j===2)r=[v[1]-d*0.5*L(0,1),v[1]-d*0.786*L(0,1)];
+ else if(j===3){r=[v[2]+d*1.618*L(0,1),v[2]+d*2*L(0,1)];if(cur!=null&&d*(cur-r[1])>0){r=[v[2]+d*2*L(0,1),v[2]+d*2.618*L(0,1)];note='2–2,618 × Welle 1 (verlängerte Welle 3)'}}
+ else if(j===4){r=[v[3]-d*0.236*L(2,3),v[3]-d*0.382*L(2,3)];const lim=v[1]+d*0.02*L(0,1);r=r.map(p=>d*(p-lim)<0?lim:p)}
+ else if(j===5){r=[v[4]+d*0.618*L(0,1),v[4]+d*L(0,1)];if(cur!=null&&d*(cur-r[1])>0){r=[v[4]+d*L(0,1),v[4]+d*1.618*L(0,1)];note='1–1,618 × Welle 1 (verlängerte Welle 5)'}}
+ else if(j===6)r=[v[5]-d*0.382*L(0,5),v[5]-d*0.5*L(0,5)];
+ else if(j===7)r=[v[6]+d*0.5*L(5,6),v[6]+d*0.786*L(5,6)];
+ else if(j===8)r=[v[7]-d*L(5,6),v[7]-d*1.618*L(5,6)];
+ else return null;
+ if(!r.every(p=>p>0&&isFinite(p)))return null;
+ const corr=j%2===0,up=(j%2===1)===(d>0);
+ return{j,lbl:LBL[j],lo:Math.min(...r),hi:Math.max(...r),corr,up,note,kind:corr?(d>0?'buy':'sell'):'target',name:corr?(d>0?'Kaufzone':'Verkaufszone'):'Zielbox'}}
+function planOf(c,w,piv,px,pr){if(!c||!w)return null;const d=c.d,lp=c.pts[c.n],k=w.k;if(k>8)return null;
+ const v=c.pts.map(x=>x.p).slice(0,k),cur=lp.prov?lp.p:null,boxes=[];
+ const b1=boxFor(k,v,d,cur);if(b1){b1.running=true;boxes.push(b1);
+  // angenommenes Ende der laufenden Welle: Mitte der Box, oder das aktuelle Extrem, wenn schon darüber hinaus
+  const mid=(b1.lo+b1.hi)/2,sg=b1.up?1:-1;let end=mid;if(cur!=null&&sg*(cur-mid)>0)end=cur;
+  const b2=k<8?boxFor(k+1,[...v,end],d,null):null;if(b2)boxes.push(b2)}
+ boxes.forEach(b=>{const q=(pr||[]).find(q=>q.j===b.j);b.i=q?q.i:null});
+ // Bestätigung: Bruch des letzten Gegen-Wendepunkts in Richtung der erwarteten Bewegung
+ const b0=boxes[0],nextUp=b0?(b0.corr?!b0.up:b0.up):w.up;let conf=null;
+ if(b0&&!b0.corr&&cur!=null){conf={p:cur,why:'neues '+(b0.up?'Hoch':'Tief')+' der laufenden Welle '+b0.lbl}}
+ else{const after=piv.filter(p=>p.t>=c.pts[k-1].t&&!p.prov&&p.type===(nextUp?'H':'L')&&(nextUp?p.p>px:p.p<px));const q=after.length?after[after.length-1]:null;
+  if(q)conf={p:q.p,why:'letztes '+(nextUp?'Zwischenhoch':'Zwischentief')+' der Gegenbewegung'}}
+ let state='vor';if(b0){if(px>=b0.lo&&px<=b0.hi)state='in';else if(b0.up?px>b0.hi:px<b0.lo)state='durch'}
+ return{k,run:w.run,impUp:d>0,boxes,conf,inv:w.inv,nextUp,state}}
+
+/* ---------- Kerzen-Signale ---------- */
+function candles(b,Z,tfName){const n=b.length;if(n<10)return[];const AT=atr(b),out=[];
+ const add=(i,key,dir,lvl,title,text)=>out.push({i,t:b[i].t,age:n-1-i,key,dir,lvl,title,text,tf:tfName});
+ for(let i=n-3;i<n;i++){const x=b[i],p=b[i-1],a=AT[i-1]||AT[i],rg=x.h-x.l;if(!(rg>0)||!(a>0))continue;
+  const body=Math.abs(x.c-x.o),up=x.h-Math.max(x.o,x.c),lo=Math.min(x.o,x.c)-x.l,bull=x.c>=x.o,pb=Math.abs(p.c-p.o),pre=p.c-b[Math.max(0,i-7)].c,fall=pre<-a,rise=pre>a;
+  const zH=Z.find(z=>z.s===3&&x.l<=z.hi&&x.l>=z.lo-0.3*a&&x.c>z.hi&&lo>=0.45*rg&&lo>=body),zS=Z.find(z=>z.s===3&&x.h>=z.lo&&x.h<=z.hi+0.3*a&&x.c<z.lo&&up>=0.45*rg&&up>=body);
+  if(zH&&rg>=0.8*a){add(i,'zhold',1,3,'Zone hält','Der Docht ist in die Zone eingetaucht, der Schluss liegt wieder darüber. Käufer verteidigen diesen Bereich.');continue}
+  if(zS&&rg>=0.8*a){add(i,'zrej',-1,3,'Zone weist ab','Der Docht ist in die Zone gestiegen, der Schluss liegt wieder darunter. Verkäufer verteidigen diesen Bereich.');continue}
+  if(body>=0.5*a&&pb>0&&(bull!==(p.c>=p.o))&&Math.max(x.o,x.c)>=Math.max(p.o,p.c)&&Math.min(x.o,x.c)<=Math.min(p.o,p.c)&&body>pb){
+   add(i,bull?'engB':'engS',bull?1:-1,(bull?fall:rise)?3:2,bull?'Bullisches Engulfing':'Bärisches Engulfing',bull?'Eine grüne Kerze verschluckt die rote davor komplett. Käufer haben das Ruder übernommen'+(fall?', nach einem Rückgang ein typisches Wendesignal.':'.'):'Eine rote Kerze verschluckt die grüne davor komplett. Verkäufer haben das Ruder übernommen'+(rise?', nach einem Anstieg ein typisches Wendesignal.':'.'));continue}
+  if(lo>=2*body&&lo>=0.55*rg&&up<=0.25*rg&&rg>=0.7*a){if(fall)add(i,'hammer',1,2,'Hammer','Langer unterer Docht nach einem Rückgang: Verkäufer haben gedrückt, Käufer haben alles zurückgekauft. Häufig ein Boden.');else if(rise)add(i,'hang',-1,1,'Hängender Mann','Langer unterer Docht nach einem Anstieg: erste Verkäufer zeigen sich. Bestätigung erst mit der nächsten roten Kerze.');else add(i,'wickL',1,1,'Langer unterer Docht','Tiefere Kurse wurden abgelehnt. Käufer warten darunter.');continue}
+  if(up>=2*body&&up>=0.55*rg&&lo<=0.25*rg&&rg>=0.7*a){if(rise)add(i,'star',-1,2,'Sternschnuppe','Langer oberer Docht nach einem Anstieg: Käufer wurden zurückgeschlagen. Häufig ein Hoch.');else if(fall)add(i,'invh',1,1,'Umgekehrter Hammer','Langer oberer Docht nach einem Rückgang: erste Käufer zeigen sich. Bestätigung erst mit der nächsten grünen Kerze.');else add(i,'wickU',-1,1,'Langer oberer Docht','Höhere Kurse wurden abgelehnt. Verkäufer warten darüber.');continue}
+  if(body<=0.1*rg&&rg>=0.5*a){add(i,'doji',0,rise||fall?2:1,'Doji','Eröffnung und Schluss fast gleich: Käufer und Verkäufer im Gleichgewicht.'+(rise?' Nach einem Anstieg oft eine Pause oder Wende.':fall?' Nach einem Rückgang oft eine Pause oder Wende.':''));continue}
+  if(body>=0.75*rg&&body>=1.6*a){add(i,bull?'bigB':'bigS',bull?1:-1,2,bull?'Kraftvolle grüne Kerze':'Kraftvolle rote Kerze',`Fast ohne Docht und deutlich größer als üblich (${(body/a).toLocaleString('de-DE',{maximumFractionDigits:1})}-fache Schwankung). ${bull?'Käufer':'Verkäufer'} haben klar die Kontrolle.`);continue}
+  if(i===n-1&&x.h<p.h&&x.l>p.l)add(i,'inside',0,1,'Innenstab','Die Kerze liegt komplett in der Spanne der vorigen. Der Markt sammelt sich, ein Ausbruch über das Hoch oder unter das Tief der Mutterkerze gibt die Richtung vor.')}
+ const l3=b.slice(-3);if(l3.every((x,k)=>x.c>x.o&&(k===0||x.c>l3[k-1].c)&&x.c-x.o>=0.4*AT[n-1]))add(n-1,'three',1,1,'Drei steigende Kerzen','Drei kräftige grüne Kerzen in Folge mit höheren Schlusskursen: stabiler Kaufdruck.');
+ if(l3.every((x,k)=>x.c<x.o&&(k===0||x.c<l3[k-1].c)&&x.o-x.c>=0.4*AT[n-1]))add(n-1,'three',-1,1,'Drei fallende Kerzen','Drei kräftige rote Kerzen in Folge mit tieferen Schlusskursen: stabiler Verkaufsdruck.');
+ return out.sort((x,y)=>x.age-y.age||y.lvl-x.lvl)}
+
 /* ---------- Konfluenz-Zonen ---------- */
 function niceStep(p){const e=Math.pow(10,Math.floor(Math.log10(p)));const m=p/e;return e*(m<2?0.25:m<5?0.5:1)}
 function zones(x){const{px,atrD,fM,fm,prM,prm,s50,s200,e21,pd,PM,Pm}=x;const lv=[],add=(p,src,k,w)=>{if(p>0&&isFinite(p))lv.push({p,src,k,w})};
@@ -103,6 +152,8 @@ function analyze(D){const h=D.h,d=D.d,ch=h.map(x=>x.c),cd=d.map(x=>x.c),px=last(
  let bias=x.tf.h+x.tf.h4+x.tf.d;if(s50&&s200)bias+=s50>s200?0.5:-0.5;if(wm)bias+=wm.up?1:-1;if(wM)bias+=wM.up?0.5:-0.5;x.bias=bias;
  const hs=Pm.filter(p=>p.type==='H').slice(-2),ls=Pm.filter(p=>p.type==='L').slice(-2);x.div=0;
  if(hs.length===2&&hs[1].p>hs[0].p&&ind.rsiH[hs[1].i]<ind.rsiH[hs[0].i])x.div=-1;if(ls.length===2&&ls[1].p<ls[0].p&&ind.rsiH[ls[1].i]>ind.rsiH[ls[0].i])x.div=1;
+ const Pmm=zigzag(h,pMin/2);x.planM=planOf(cM,wM,Pm,px,prM);x.planm=planOf(cm,wm,Pmm,px,prm);
+ x.cH=candles(h,x.Z,'Stunde');x.cD=candles(d,x.Z,'Tag');
  x.alerts=alerts(x,D);return x}
 
 function alerts(x,D){const A=[],d=D.d,cd=d.map(b=>b.c),{px,atrD,atrH,ind}=x,add=(lvl,key,title,text)=>A.push({lvl,key,title,text});
@@ -120,7 +171,8 @@ function alerts(x,D){const A=[],d=D.d,cd=d.map(b=>b.c),{px,atrD,atrH,ind}=x,add=
   const lw=last(bw),rank=bw.filter(b=>b<lw).length/bw.length;if(rank<=0.1)add(2,'squeeze','Ruhe vor dem Ausbruch','Die Schwankungsbreite ist so eng wie selten in den letzten 6 Monaten. Darauf folgt oft eine kräftige Bewegung, Richtung noch offen.')}
  if(n>22){const vs=d.slice(-21,-1).map(b=>b.v||0),av=vs.reduce((a,b)=>a+b,0)/20,lv=last(d).v||0;if(av>0&&lv>2*av)add(2,'vol','Ungewöhnlich hohes Volumen',`Heute bisher ${(lv/av).toLocaleString('de-DE',{maximumFractionDigits:1})}-mal so viel wie im Schnitt. Große Marktteilnehmer sind aktiv.`)}
  if(n>2){const g=last(d).o/d[n-2].c-1;if(Math.abs(g)>Math.max(0.03,0.8*atrD/px))add(1,'gap',g>0?'Kurslücke nach oben':'Kurslücke nach unten',`Eröffnung ${(g*100).toLocaleString('de-DE',{maximumFractionDigits:1})} % gegenüber dem Vortagesschluss. Lücken werden oft später wieder geschlossen.`)}
+ for(const k of[...x.cD.filter(k=>k.age<=1),...x.cH.filter(k=>k.age===0)].filter(k=>k.lvl>=2).slice(0,2))add(k.lvl,'k'+k.key+k.tf,`${k.title} (${k.tf==='Tag'?'Tageskerze':'Stundenkerze'})`,k.text);
  return A.sort((a,b)=>b.lvl-a.lvl)}
 
-return{sma,ema,rsi,atr,toDaily,to4h,futTimes,zigzag,LBL,analyze,last,DAY};
+return{sma,ema,rsi,atr,toDaily,to4h,futTimes,zigzag,LBL,analyze,last,DAY,candles};
 })();
