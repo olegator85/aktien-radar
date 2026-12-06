@@ -239,7 +239,7 @@ const inp=p=>p==null?'':p.toLocaleString('de-DE',{maximumFractionDigits:dec(p),u
 function renderCalc(c,a){let st=S.calc[c.id];if(!st){const stop=a.inZone?a.inZone.lo-0.15*a.atrD:a.S[0]?a.S[0].lo-0.15*a.atrD:a.px-2*a.atrD;st=S.calc[c.id]={e:a.px,s:stop}}
  if(document.activeElement!==$('cE'))$('cE').value=inp(st.e);if(document.activeElement!==$('cS'))$('cS').value=inp(st.s);if(document.activeElement!==$('cR'))$('cR').value=inp(LS.get('risk',100));calcOut(c,a)}
 function calcOut(c,a){const e=num($('cE').value),s=num($('cS').value),r=num($('cR').value),fx=fxOf(c);
- if(e==null||s==null||r==null||e<=s||r<=0){$('cOut').innerHTML='';$('cNote').textContent='Stop muss unter dem Einstieg liegen (nur Kauf-Positionen).';return}
+ if(e==null||s==null||r==null||e<=s||r<=0){$('cOut').innerHTML='';$('cNote').textContent=(e==null||s==null||r==null)?'Einstieg, Stop und Risiko in € eintragen.':r<=0?'Risiko muss größer als 0 sein.':'Stop muss unter dem Einstieg liegen (nur Kauf-Positionen).';return}
  const rps=(e-s)*fx,n=Math.floor(r/rps),T=a.R.filter(z=>z.lo>e).slice(0,2).map(z=>z.lo),crv=t=>((t-e)/(e-s)).toLocaleString('de-DE',{maximumFractionDigits:1});
  $('cOut').innerHTML=`<div><span>Stückzahl</span><b>${n.toLocaleString('de-DE')}</b></div><div><span>Einsatz</span><b>${nf(n*e*fx,'EUR')}</b></div><div><span>Risiko je Stück</span><b>${nf(rps,'EUR')}</b></div><div><span>Abstand zum Stop</span><b>${pct((s-e)/e)}</b></div>`+
   T.map((t,i)=>`<div><span>Ziel ${i+1}: vor Zone bei ${esc(nf(t,c.ccy))}</span><b>CRV ${crv(t)}</b></div>`).join('');
