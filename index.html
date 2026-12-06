@@ -95,10 +95,11 @@ details{border-top:1px solid var(--line)}summary{padding:14px 0;font-weight:700;
 <details id="set"><summary>Datenquelle &amp; Einstellungen</summary>
   <p><span class="status" id="src">–</span></p>
   <p class="muted">Live-Kurse kommen von Twelve Data (kostenloser Key: twelvedata.com → Sign up → API Keys, 800 Abrufe pro Tag). Der Key bleibt nur auf diesem Gerät. Innerhalb der Claude-App sind externe Abrufe gesperrt, dort laufen Demo-Daten. Die Datei auf eigenem Hosting öffnen, dann geht live.</p>
-  <label for="key">Twelve-Data API-Key</label><input id="key" autocomplete="off" spellcheck="false" placeholder="z. B. 1a2b3c…">
+  <label for="key">Twelve-Data API-Key</label><input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="z. B. 1a2b3c…">
+  <p class="muted" id="keyState" style="margin:6px 0 0"></p>
   <p class="muted">Symbol, Börse (optional), Währung und Faktor. Der Gratistarif deckt wohl nur US-Börsen ab. Dann Airbus auf EADSY / leer / USD / 4 stellen (ein ADR = ¼ Aktie, Faktor 4 rechnet auf den Aktienkurs bei Trade Republic um) und Quantum eMotion auf QNCCF / leer / USD / 1.</p>
   <div id="syms"></div>
-  <p style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="live">Live laden</button><button class="btn ghost" id="demo">Demo-Daten</button></p>
+  <p style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="live">Live laden</button><button class="btn ghost" id="demo">Demo-Daten</button><button class="btn ghost" id="delKey">Schlüssel löschen</button></p>
 </details>
 <p class="note">Automatische Elliott-Zählung: Hoch- und Tiefpunkte werden mit einem ZigZag-Filter (ATR-abhängig) gesucht und gegen die Elliott-Regeln geprüft (Welle 2 nicht unter den Start, Welle 3 nicht die kürzeste, Welle 4 ohne Überlappung mit Welle 1). Es ist eine wahrscheinliche Zählung, keine Gewissheit. Keine Anlageberatung.</p>
 </section>
@@ -190,7 +191,8 @@ async function td(path,params,key){const u=new URL('https://api.twelvedata.com/'
  const r=await fetch(u);const j=await r.json();if(j.status==='error'||j.code)throw new Error(j.message||('Fehler '+j.code));return j}
 const parseT=s=>{const[d,t='00:00:00']=s.split(' ');const[y,m,dd]=d.split('-').map(Number);const[H,M]=t.split(':').map(Number);return Date.UTC(y,m-1,dd,H,M)/1000};
 const toBars=j=>(j.values||[]).map(v=>({t:parseT(v.datetime),o:+v.open,h:+v.high,l:+v.low,c:+v.close})).sort((a,b)=>a.t-b.t);
-async function loadLive(){const key=$('key').value.trim();LS.set('key',key);if(!key){setSrc('Bitte zuerst einen API-Key eintragen.');return}
+function keyUI(){const k=LS.get('key','');$('key').value='';$('key').placeholder=k?'gespeichert – nur für einen neuen Schlüssel ausfüllen':'z. B. 1a2b3c…';$('keyState').textContent=k?'Schlüssel ist auf diesem Gerät gespeichert (endet auf …'+k.slice(-3)+').':'Noch kein Schlüssel gespeichert.'}
+async function loadLive(){const typed=$('key').value.trim();if(typed)LS.set('key',typed);const key=LS.get('key','');keyUI();if(!key){setSrc('Bitte zuerst einen API-Key eintragen.');return}
  const old=state.data,cache=LS.get('daily',{});const fresh={};
  try{setSrc('Lade Stundenkerzen …');
   for(const c of cfg){const j=await td('time_series',{symbol:c.sym,exchange:c.ex,interval:'1h',outputsize:1000,timezone:'UTC',order:'ASC'},key);fresh[c.id]={h:toBars(j)}}
@@ -304,13 +306,13 @@ $('tick').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)
 $('tf').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;state.tf=b.dataset.tf;[...$('tf').children].forEach(x=>x.setAttribute('aria-pressed',x===b));render()});
 $('ov').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.ov;state.ov[k]=!state.ov[k];b.setAttribute('aria-pressed',state.ov[k]);render()});
 $('syms').addEventListener('change',e=>{const t=e.target;if(!t.dataset.f)return;let v=t.value.trim();if(t.dataset.f==='fac'){v=parseFloat(v.replace(',','.'));if(!(v>0))v=1;t.value=v}cfg[+t.dataset.i][t.dataset.f]=v;LS.set('cfg',cfg);if(t.dataset.f!=='sym'&&t.dataset.f!=='ex'&&A[state.sel])render()});
-$('live').addEventListener('click',loadLive);$('demo').addEventListener('click',()=>{LS.set('auto',false);loadDemo()});
+$('live').addEventListener('click',loadLive);$('delKey').addEventListener('click',()=>{try{localStorage.removeItem('wr_key')}catch(e){}LS.set('auto',false);keyUI();loadDemo()});$('demo').addEventListener('click',()=>{LS.set('auto',false);loadDemo()});
 $('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(state.alarmText||'');$('copied').textContent='Kopiert.'}catch(e){$('copied').textContent='Kopieren nicht erlaubt – Werte bitte abschreiben.'}});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>A[state.sel]&&render());
 new MutationObserver(()=>A[state.sel]&&render()).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 
-$('key').value=LS.get('key','');renderSyms();loadDemo();
-if(LS.get('auto',false)&&$('key').value)loadLive();
+keyUI();renderSyms();loadDemo();
+if(LS.get('auto',false)&&LS.get('key',''))loadLive();
 setInterval(()=>{if(state.mode==='live'&&!document.hidden)loadLive()},30*60*1000);
 }
 </script>
