@@ -57,7 +57,13 @@ td.num,th.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-n
 .btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
 input{font:inherit;font-size:16px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%;min-height:44px}
 details{border-top:1px solid var(--line)}summary{padding:14px 0;font-weight:700;cursor:pointer;min-height:44px}
-.srow{display:grid;grid-template-columns:3.2em minmax(0,1.2fr) minmax(0,1fr) 4em 3.6em;gap:6px;align-items:center;margin-bottom:6px}
+.stk{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px;background:var(--card)}
+.stk .top{display:flex;gap:8px;align-items:center;margin-bottom:6px}.stk .top input{font-weight:700}
+.res{list-style:none;padding:0;margin:8px 0;display:grid;gap:6px}.res button{width:100%;text-align:left;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:10px 12px;min-height:44px;font:inherit;cursor:pointer}.res small{display:block;color:var(--mute);font-size:13px}
+.tick .add{border-style:dashed;font-weight:700;align-self:stretch}.tick button:disabled{opacity:.55}
+.err{color:var(--dn);font-size:14px}
+#srch input,.stk .top input{flex:1 1 auto;width:auto}#srch .btn,.stk .top .btn{flex:none;padding-inline:12px}
+.srow{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) 4em 3.6em;gap:6px;align-items:center;margin-bottom:6px}
 .note{font-size:13px;color:var(--mute);border-top:1px solid var(--line);margin-top:20px;padding-top:12px}
 .status{font-size:13px;padding:6px 10px;border-radius:8px;background:var(--card);display:inline-block}
 @media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:2px 0;padding-inline-start:6.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6.5em;color:var(--mute)}.stack td:empty{display:none}}
@@ -92,13 +98,24 @@ details{border-top:1px solid var(--line)}summary{padding:14px 0;font-weight:700;
 <section class="band"><h2>Fibonacci-Marken</h2><div class="grid2" id="fibs"></div></section>
 
 <section class="band">
+<details id="stkD"><summary>Meine Aktien (hinzufügen / entfernen)</summary>
+  <h3 style="margin:4px 0 6px;font-size:17px">Aktie hinzufügen</h3>
+  <form id="srch" style="display:flex;gap:8px"><input id="q" placeholder="Name oder Kürzel, z. B. Nvidia" autocomplete="off" aria-label="Aktie suchen"><button class="btn" type="submit">Suchen</button></form>
+  <p class="muted" id="qInfo" style="margin:6px 0 0">Die Suche braucht den Twelve-Data-Schlüssel. Im Gratistarif sind US-Börsen (NASDAQ, NYSE, OTC) enthalten.</p>
+  <ul class="res" id="res"></ul>
+  <details><summary style="font-weight:600">Manuell eintragen</summary>
+   <form id="man" class="grid2" style="gap:8px;margin-bottom:12px"><input id="mName" placeholder="Name, z. B. Nvidia" aria-label="Name"><input id="mSym" placeholder="Symbol, z. B. NVDA" aria-label="Symbol" autocapitalize="characters"><input id="mEx" placeholder="Börse (leer = automatisch)" aria-label="Börse"><input id="mCcy" placeholder="Währung, z. B. USD" aria-label="Währung" value="USD" autocapitalize="characters"><button class="btn" type="submit">Hinzufügen</button></form>
+  </details>
+  <h3 style="margin:14px 0 6px;font-size:17px">Beobachtete Aktien</h3>
+  <p class="muted" style="margin-top:0">Faktor: rechnet auf den Aktienkurs bei Trade Republic um (z. B. 4 für Airbus-ADR EADSY, ein ADR = ¼ Aktie). Nach Änderung von Symbol oder Börse „Live laden“ antippen.</p>
+  <div id="syms"></div>
+</details>
 <details id="set"><summary>Datenquelle &amp; Einstellungen</summary>
   <p><span class="status" id="src">–</span></p>
   <p class="muted">Live-Kurse kommen von Twelve Data (kostenloser Key: twelvedata.com → Sign up → API Keys, 800 Abrufe pro Tag). Der Key bleibt nur auf diesem Gerät. Innerhalb der Claude-App sind externe Abrufe gesperrt, dort laufen Demo-Daten. Die Datei auf eigenem Hosting öffnen, dann geht live.</p>
   <label for="key">Twelve-Data API-Key</label><input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="z. B. 1a2b3c…">
   <p class="muted" id="keyState" style="margin:6px 0 0"></p>
-  <p class="muted">Symbol, Börse (optional), Währung und Faktor. Der Gratistarif deckt wohl nur US-Börsen ab. Dann Airbus auf EADSY / leer / USD / 4 stellen (ein ADR = ¼ Aktie, Faktor 4 rechnet auf den Aktienkurs bei Trade Republic um) und Quantum eMotion auf QNCCF / leer / USD / 1.</p>
-  <div id="syms"></div>
+  <div id="errs" class="err"></div>
   <p style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="live">Live laden</button><button class="btn ghost" id="demo">Demo-Daten</button><button class="btn ghost" id="delKey">Schlüssel löschen</button></p>
 </details>
 <p class="note">Automatische Elliott-Zählung: Hoch- und Tiefpunkte werden mit einem ZigZag-Filter (ATR-abhängig) gesucht und gegen die Elliott-Regeln geprüft (Welle 2 nicht unter den Start, Welle 3 nicht die kürzeste, Welle 4 ohne Überlappung mit Welle 1). Es ist eine wahrscheinliche Zählung, keine Gewissheit. Keine Anlageberatung.</p>
@@ -125,9 +142,11 @@ const DEF=[
  {id:'QBTS',name:'D-Wave Quantum',sym:'QBTS',ex:'',ccy:'USD',demo:{last:24,wp:[1,1.7,1.3,2.9,2.3,3.1,2.5,2.75,2.6],open:14}},
  {id:'QNC',name:'Quantum eMotion',sym:'QNC',ex:'TSXV',ccy:'CAD',demo:{last:3.4,wp:[1,1.6,1.25,2.4,1.95,2.2,1.7,1.9,1.75],open:14}},
  {id:'AIR',name:'Airbus',sym:'AIR',ex:'Euronext',ccy:'EUR',demo:{last:205,wp:[1,1.12,1.04,1.26,1.18,1.32,1.22,1.28,1.24],open:8}}];
-let cfg=LS.get('cfg',null);if(!cfg||cfg.length!==DEF.length)cfg=DEF.map(d=>({id:d.id,sym:d.sym,ex:d.ex,ccy:d.ccy,fac:1}));cfg.forEach(c=>{if(!(+c.fac>0))c.fac=1});
+let cfg=LS.get('cfg',null);if(!Array.isArray(cfg)||!cfg.length)cfg=DEF.map(d=>({id:d.id,name:d.name,sym:d.sym,ex:d.ex,ccy:d.ccy,fac:1}));
+cfg.forEach(c=>{if(!(+c.fac>0))c.fac=1;if(!c.name)c.name=(DEF.find(d=>d.id===c.id)||{}).name||c.sym});
+const saveCfg=()=>LS.set('cfg',cfg);
 const DEMO_FX={USD:0.86,CAD:0.62,EUR:1};
-let state={sel:LS.get('sel','RKLB'),tf:'1h',ov:{maj:true,min:true,fib:true,ma:true},data:{},fx:{...DEMO_FX},mode:'demo',stamp:null};
+let state={err:{},sel:LS.get('sel','RKLB'),tf:'1h',ov:{maj:true,min:true,fib:true,ma:true},data:{},fx:{...DEMO_FX},mode:'demo',stamp:null};
 
 /* ---------- Indikatoren ---------- */
 const sma=(a,n)=>a.map((_,i)=>{if(i<n-1)return null;let s=0;for(let j=i-n+1;j<=i;j++)s+=a[j];return s/n});
@@ -184,30 +203,41 @@ function toDaily(h){const m=new Map();for(const x of h){const k=Math.floor(x.t/8
 function to4h(h){const out=[];let cur=null,n=0,day=-1;for(const x of h){const dk=Math.floor(x.t/86400);
  if(dk!==day||n===4){if(cur)out.push(cur);cur={...x};n=0;day=dk}else{cur.h=Math.max(cur.h,x.h);cur.l=Math.min(cur.l,x.l);cur.c=x.c}n++}
  if(cur)out.push(cur);return out}
-function loadDemo(){state.mode='demo';state.fx={...DEMO_FX};DEF.forEach((d,k)=>state.data[d.id]=makeDemo(d,k));state.stamp=new Date();analyzeAll();render()}
+const GEN={demo:{last:50,wp:[1,1.4,1.15,1.9,1.6,2.1,1.75,1.9,1.8],open:14}};
+function demoOf(c,k){const d=DEF.find(x=>x.id===c.id);let h=0;for(const ch of c.sym)h=(h*31+ch.charCodeAt(0))>>>0;return makeDemo(d||GEN,d?DEF.indexOf(d):h%997+11)}
+function loadDemo(){state.mode='demo';state.err={};state.fx={...DEMO_FX};state.data={};cfg.forEach((c,k)=>state.data[c.id]=demoOf(c,k));state.stamp=new Date();analyzeAll();render()}
 
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-async function td(path,params,key){const u=new URL('https://api.twelvedata.com/'+path);Object.entries({...params,apikey:key}).forEach(([k,v])=>v&&u.searchParams.set(k,v));
+const calls=[];
+async function throttle(say=setSrc){for(;;){const now=Date.now();while(calls.length&&now-calls[0]>61000)calls.shift();if(calls.length<8){calls.push(now);return}
+ const w=61000-(now-calls[0]);say('Warte '+Math.ceil(w/1000)+' s (Gratistarif: 8 Abrufe pro Minute) …');await sleep(Math.min(w,5000))}}
+async function td(path,params,key,say){await throttle(say);const u=new URL('https://api.twelvedata.com/'+path);Object.entries({...params,apikey:key}).forEach(([k,v])=>v&&u.searchParams.set(k,v));
  const r=await fetch(u);const j=await r.json();if(j.status==='error'||j.code)throw new Error(j.message||('Fehler '+j.code));return j}
 const parseT=s=>{const[d,t='00:00:00']=s.split(' ');const[y,m,dd]=d.split('-').map(Number);const[H,M]=t.split(':').map(Number);return Date.UTC(y,m-1,dd,H,M)/1000};
 const toBars=j=>(j.values||[]).map(v=>({t:parseT(v.datetime),o:+v.open,h:+v.high,l:+v.low,c:+v.close})).sort((a,b)=>a.t-b.t);
 function keyUI(){const k=LS.get('key','');$('key').value='';$('key').placeholder=k?'gespeichert – nur für einen neuen Schlüssel ausfüllen':'z. B. 1a2b3c…';$('keyState').textContent=k?'Schlüssel ist auf diesem Gerät gespeichert (endet auf …'+k.slice(-3)+').':'Noch kein Schlüssel gespeichert.'}
-async function loadLive(){const typed=$('key').value.trim();if(typed)LS.set('key',typed);const key=LS.get('key','');keyUI();if(!key){setSrc('Bitte zuerst einen API-Key eintragen.');return}
- const old=state.data,cache=LS.get('daily',{});const fresh={};
- try{setSrc('Lade Stundenkerzen …');
-  for(const c of cfg){const j=await td('time_series',{symbol:c.sym,exchange:c.ex,interval:'1h',outputsize:1000,timezone:'UTC',order:'ASC'},key);fresh[c.id]={h:toBars(j)}}
-  const today=new Date().toDateString(),need=cfg.filter(c=>!(cache[c.id]&&cache[c.id].day===today&&cache[c.id].sym===c.sym));
-  if(need.length){setSrc('Warte 60 s (Limit 8 Abrufe/Minute), dann Tageskerzen & Wechselkurse …');await sleep(61000);
-   for(const c of need){const j=await td('time_series',{symbol:c.sym,exchange:c.ex,interval:'1day',outputsize:400,timezone:'UTC',order:'ASC'},key);cache[c.id]={day:today,sym:c.sym,d:toBars(j)}}
-   for(const ccy of['USD','CAD']){const j=await td('exchange_rate',{symbol:ccy+'/EUR'},key);cache['fx'+ccy]=+j.rate}cache.fxDay=today;LS.set('daily',cache)}
-  for(const c of cfg){const d=cache[c.id].d.slice();const lh=fresh[c.id].h,td0=toDaily(lh).pop();
-   if(td0&&d.length&&d[d.length-1].t===td0.t)d[d.length-1]={...d[d.length-1],h:Math.max(d[d.length-1].h,td0.h),l:Math.min(d[d.length-1].l,td0.l),c:td0.c};else if(td0)d.push(td0);fresh[c.id].d=d}
-  state.fx={USD:cache.fxUSD||DEMO_FX.USD,CAD:cache.fxCAD||DEMO_FX.CAD,EUR:1};state.data=fresh;state.mode='live';state.stamp=new Date();LS.set('auto',true);analyzeAll();render()}
- catch(e){state.data=old;setSrc('Live-Abruf fehlgeschlagen: '+e.message+(location.hostname.includes('claude')||e.message.includes('fetch')?' – in der Claude-App sind externe Abrufe gesperrt.':''));if(!Object.keys(old).length)loadDemo()}}
+let busy=false;
+async function loadLive(only){const typed=$('key').value.trim();if(typed)LS.set('key',typed);const key=LS.get('key','');keyUI();if(!key){setSrc('Bitte zuerst einen API-Key eintragen.');return}
+ if(busy)return;busy=true;const list=Array.isArray(only)?only:cfg,cache=LS.get('daily',{}),today=new Date().toDateString(),got={};let net=false;
+ try{for(const[i,c]of list.entries()){setSrc(`Lade ${c.name} (${i+1}/${list.length}) …`);
+   try{const h=toBars(await td('time_series',{symbol:c.sym,exchange:c.ex,interval:'1h',outputsize:1000,timezone:'UTC',order:'ASC'},key));
+    if(h.length<60)throw new Error('zu wenige Stundenkerzen ('+h.length+')');
+    const ck=cache[c.id];if(!(ck&&ck.day===today&&ck.sym===c.sym&&ck.ex===c.ex)){cache[c.id]={day:today,sym:c.sym,ex:c.ex,d:toBars(await td('time_series',{symbol:c.sym,exchange:c.ex,interval:'1day',outputsize:400,timezone:'UTC',order:'ASC'},key))};LS.set('daily',cache)}
+    const d=cache[c.id].d.slice(),t0=toDaily(h).pop();
+    if(t0&&d.length&&d[d.length-1].t===t0.t)d[d.length-1]={...d[d.length-1],h:Math.max(d[d.length-1].h,t0.h),l:Math.min(d[d.length-1].l,t0.l),c:t0.c};else if(t0)d.push(t0);
+    got[c.id]={h,d};delete state.err[c.id]}
+   catch(e){if(e instanceof TypeError)net=true;state.err[c.id]=e.message;if(net)break}}
+  const need=[...new Set(cfg.map(c=>c.ccy).filter(x=>x&&x!=='EUR'))].filter(x=>!(cache.fx&&cache.fx[x]&&cache.fxDay===today));
+  if(!net&&Object.keys(got).length&&need.length){cache.fx=cache.fx||{};for(const x of need){try{cache.fx[x]=+(await td('exchange_rate',{symbol:x+'/EUR'},key)).rate}catch(e){}}cache.fxDay=today;LS.set('daily',cache)}
+  if(Object.keys(got).length){if(state.mode!=='live'||!Array.isArray(only))state.data={};Object.assign(state.data,got);state.mode='live';state.stamp=new Date();LS.set('auto',true)}
+  state.fx={...DEMO_FX,...(cache.fx||{}),EUR:1}}
+ finally{busy=false}
+ if(net){setSrc('Live-Abruf nicht möglich (keine Verbindung zu Twelve Data)'+(location.hostname.includes('claude')?' – in der Claude-App sind externe Abrufe gesperrt.':'.'));state.err={};if(state.mode!=='live')return}
+ analyzeAll();render()}
 
 /* ---------- Analyse ---------- */
 const A={};
-function analyzeAll(){cfg.forEach(c=>{const D=state.data[c.id];if(D)A[c.id]=analyze(D,c)})}
+function analyzeAll(){for(const k in A)delete A[k];cfg.forEach(c=>{const D=state.data[c.id];if(!D)return;try{A[c.id]=analyze(D,c)}catch(e){state.err[c.id]='Analyse nicht möglich ('+e.message+')'}})}
 function analyze(D,c){const h=D.h,d=D.d,ch=h.map(x=>x.c),cd=d.map(x=>x.c),px=ch[ch.length-1];
  const atrH=atr(h).pop(),atrD=atr(d).pop();
  const pMaj=Math.max(0.1,2.5*atrD/px),pMin=Math.max(0.025,3*atrH/px);
@@ -234,13 +264,14 @@ const dec=p=>p<1?4:p<20?3:2;
 const nf=(p,ccy)=>p==null||isNaN(p)?'–':p.toLocaleString('de-DE',{minimumFractionDigits:dec(p),maximumFractionDigits:dec(p)})+(ccy?' '+({USD:'$',EUR:'€',CAD:'C$'}[ccy]||ccy):'');
 const dt=t=>new Date(t*1000).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'2-digit'});
 function setSrc(t){$('src').textContent=t;$('sub').textContent=t}
-function renderTicks(){$('tick').innerHTML=cfg.map(c=>{const a=A[c.id],d=DEF.find(x=>x.id===c.id);if(!a)return'';const dd=state.data[c.id].d,pc=dd.length>1?dd[dd.length-2].c:a.px,ch=(a.px/pc-1)*100;
- return`<button data-id="${esc(c.id)}" aria-pressed="${c.id===state.sel}"><b>${esc(d.name)}</b><span>${esc(nf(a.px,c.ccy))} · <span class="${ch>=0?'up':'dn'}">${ch>=0?'+':''}${ch.toFixed(1)} %</span></span></button>`}).join('')}
-function render(){if(!A[state.sel])state.sel=cfg[0].id;renderTicks();const c=cfg.find(x=>x.id===state.sel),a=A[c.id],d=DEF.find(x=>x.id===c.id),dd=state.data[c.id].d;
+function renderTicks(){$('tick').innerHTML=cfg.map(c=>{const a=A[c.id],d=c;if(!a)return`<button disabled><b>${esc(c.name)}</b><span>${state.err[c.id]?'Fehler – siehe Einstellungen':'keine Daten'}</span></button>`;const dd=state.data[c.id].d,pc=dd.length>1?dd[dd.length-2].c:a.px,ch=(a.px/pc-1)*100;
+ return`<button data-id="${esc(c.id)}" aria-pressed="${c.id===state.sel}"><b>${esc(d.name)}</b><span>${esc(nf(a.px,c.ccy))} · <span class="${ch>=0?'up':'dn'}">${ch>=0?'+':''}${ch.toFixed(1)} %</span></span></button>`}).join('')+'<button class="add" id="addBtn" aria-label="Aktie hinzufügen">+ Aktie</button>'}
+function renderErrs(){const e=cfg.filter(c=>state.err[c.id]);$('errs').innerHTML=e.length?'<p><b>Probleme beim Laden:</b></p>'+e.map(c=>`<p>${esc(c.name)} (${esc(c.sym)}): ${esc(state.err[c.id])}</p>`).join('')+'<p class="muted">Tipp: Unter „Meine Aktien“ ein US-Kürzel wählen (Gratistarif).</p>':''}
+function render(){renderErrs();renderSyms();if(!A[state.sel]){const f=cfg.find(c=>A[c.id]);if(!f){renderTicks();setSrc('Keine Kursdaten – siehe Einstellungen.');return}state.sel=f.id}renderTicks();const c=cfg.find(x=>x.id===state.sel),a=A[c.id],d=c,dd=state.data[c.id].d;
  $('name').textContent=d.name;$('px').textContent=nf(a.px,c.ccy);const pc=dd.length>1?dd[dd.length-2].c:a.px,ch=(a.px/pc-1)*100;
  $('chg').innerHTML=`<span class="${ch>=0?'up':'dn'}">${ch>=0?'+':''}${ch.toFixed(2)} % zum Vortag</span>`;
  const when=state.stamp?state.stamp.toLocaleString('de-DE',{weekday:'short',hour:'2-digit',minute:'2-digit'}):'';
- setSrc((state.mode==='live'?'Live · Twelve Data · Stand ':'Demo-Daten (erfundener Verlauf, nicht der echte Kurs) · erzeugt ')+when);
+ const ne=cfg.filter(x=>state.err[x.id]).length;setSrc((state.mode==='live'?'Live · Twelve Data · Stand ':'Demo-Daten (erfundener Verlauf, nicht der echte Kurs) · erzeugt ')+when+(ne?` · ${ne} Aktie(n) mit Fehler`:''));
  drawChart(c,a);renderWaves(a,c);renderStats(a);renderScen(a,c);renderFibs(a,c)}
 
 let chart=null;
@@ -295,18 +326,41 @@ function renderScen(a,c){const sc=scenarios(a,c);$('scenH').textContent='Wenn-Da
  const fx=(state.fx[c.ccy]||1)*(+c.fac||1),al=[];if(a.R[0])al.push(['über',a.R[0].p,a.R[0].n]);if(a.R[1])al.push(['über',a.R[1].p,a.R[1].n]);if(a.S[0])al.push(['unter',a.S[0].p,a.S[0].n]);if(a.S[1])al.push(['unter',a.S[1].p,a.S[1].n]);
  if(a.wm)al.push([a.wm.inv<a.px?'unter':'über',a.wm.inv,'Zählung ungültig (klein)']);al.sort((x,y)=>y[1]-x[1]);
  $('alarms').innerHTML=al.map(([dir,p,n])=>`<tr><td>${dir==='über'?'▲ steigt über':'▼ fällt unter'}</td><td class="num">${esc(nf(p,c.ccy))}</td><td class="num">${esc(nf(p*fx,'EUR'))}</td><td>${esc(n)}</td></tr>`).join('');
- state.alarmText=DEF.find(x=>x.id===c.id).name+' – Alarme:\n'+al.map(([dir,p,n])=>`${dir} ${nf(p*fx,'EUR')} (${nf(p,c.ccy)}) – ${n}`).join('\n')}
+ state.alarmText=c.name+' – Alarme:\n'+al.map(([dir,p,n])=>`${dir} ${nf(p*fx,'EUR')} (${nf(p,c.ccy)}) – ${n}`).join('\n')}
 function renderFibs(a,c){const card=(t,f)=>f?`<div class="card"><div class="k">${t}</div><div class="muted">Bewegung ${nf(f.a.p,c.ccy)} (${dt(f.a.t)}) → ${nf(f.b.p,c.ccy)}${f.b.prov?' (läuft)':''}</div>
  <table><tbody>${f.ret.map(x=>`<tr><td>${(x.f*100).toFixed(1)} % Rücklauf</td><td class="num">${esc(nf(x.p,c.ccy))}</td></tr>`).join('')}${f.ext.map(x=>`<tr><td>${x.f} Ausdehnung</td><td class="num">${esc(nf(x.p,c.ccy))}</td></tr>`).join('')}</tbody></table></div>`:'';
  $('fibs').innerHTML=card('Große Welle (Tag)',a.fM)+card('Kleine Welle (Stunde)',a.fm)}
-function renderSyms(){$('syms').innerHTML='<div class="srow muted"><span></span><span>Symbol</span><span>Börse</span><span>Währ.</span><span>Faktor</span></div>'+cfg.map((c,i)=>`<div class="srow"><b>${esc(c.id)}</b><input aria-label="Symbol ${esc(c.id)}" data-i="${i}" data-f="sym" value="${esc(c.sym)}"><input aria-label="Börse ${esc(c.id)}" data-i="${i}" data-f="ex" value="${esc(c.ex)}" placeholder="Börse"><input aria-label="Währung ${esc(c.id)}" data-i="${i}" data-f="ccy" value="${esc(c.ccy)}"><input aria-label="Faktor ${esc(c.id)}" inputmode="decimal" data-i="${i}" data-f="fac" value="${esc(c.fac)}"></div>`).join('')}
+function renderSyms(){const ae=document.activeElement;if(ae&&$('syms').contains(ae)&&ae.tagName==='INPUT')return;
+ $('syms').innerHTML=cfg.map((c,i)=>`<div class="stk"><div class="top"><input aria-label="Name" data-i="${i}" data-f="name" value="${esc(c.name)}"><button class="btn ghost" data-del="${i}" aria-label="${esc(c.name)} entfernen">Entfernen</button></div>
+ <div class="srow muted"><span>Symbol</span><span>Börse</span><span>Währ.</span><span>Faktor</span></div><div class="srow"><input aria-label="Symbol" data-i="${i}" data-f="sym" value="${esc(c.sym)}"><input aria-label="Börse" data-i="${i}" data-f="ex" value="${esc(c.ex)}" placeholder="auto"><input aria-label="Währung" data-i="${i}" data-f="ccy" value="${esc(c.ccy)}"><input aria-label="Faktor" inputmode="decimal" data-i="${i}" data-f="fac" value="${esc(c.fac)}"></div>${state.err[c.id]?`<div class="err">${esc(state.err[c.id])}</div>`:''}</div>`).join('')}
+function addStock(o){const sym=String(o.sym||'').trim().toUpperCase();if(!sym)return false;
+ if(cfg.some(c=>c.sym.toUpperCase()===sym&&(c.ex||'')===(o.ex||''))){$('qInfo').textContent=sym+' ist schon in deiner Liste.';return false}
+ let id=sym.replace(/[^A-Z0-9.]/g,'')||'X',n=2;while(cfg.some(c=>c.id===id))id=id.replace(/_\d+$/,'')+'_'+n++;
+ const c={id,name:String(o.name||sym).trim().slice(0,40),sym,ex:String(o.ex||'').trim(),ccy:String(o.ccy||'USD').trim().toUpperCase(),fac:1};cfg.push(c);saveCfg();state.sel=id;LS.set('sel',id);
+ $('qInfo').textContent=c.name+' hinzugefügt.';$('res').innerHTML='';
+ if(state.mode==='live')loadLive([c]);else{state.data[id]=demoOf(c,cfg.length);analyzeAll();render()}
+ scrollTo({top:0,behavior:'smooth'});return true}
 
 /* ---------- Ereignisse ---------- */
-$('tick').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;state.sel=b.dataset.id;LS.set('sel',state.sel);render()});
+$('tick').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(!b)return;state.sel=b.dataset.id;LS.set('sel',state.sel);render()});
 $('tf').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;state.tf=b.dataset.tf;[...$('tf').children].forEach(x=>x.setAttribute('aria-pressed',x===b));render()});
 $('ov').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.ov;state.ov[k]=!state.ov[k];b.setAttribute('aria-pressed',state.ov[k]);render()});
-$('syms').addEventListener('change',e=>{const t=e.target;if(!t.dataset.f)return;let v=t.value.trim();if(t.dataset.f==='fac'){v=parseFloat(v.replace(',','.'));if(!(v>0))v=1;t.value=v}cfg[+t.dataset.i][t.dataset.f]=v;LS.set('cfg',cfg);if(t.dataset.f!=='sym'&&t.dataset.f!=='ex'&&A[state.sel])render()});
-$('live').addEventListener('click',loadLive);$('delKey').addEventListener('click',()=>{try{localStorage.removeItem('wr_key')}catch(e){}LS.set('auto',false);keyUI();loadDemo()});$('demo').addEventListener('click',()=>{LS.set('auto',false);loadDemo()});
+$('syms').addEventListener('change',e=>{const t=e.target;if(!t.dataset.f)return;const f=t.dataset.f;let v=t.value.trim();if(f==='fac'){v=parseFloat(v.replace(',','.'));if(!(v>0))v=1;t.value=v}
+ if(f==='sym'||f==='ccy')v=v.toUpperCase();if(f==='name'&&!v)v=cfg[+t.dataset.i].sym;cfg[+t.dataset.i][f]=v;saveCfg();t.blur();if(A[state.sel])render()});
+$('syms').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;if(cfg.length<2){$('qInfo').textContent='Mindestens eine Aktie muss bleiben.';return}
+ const c=cfg.splice(+b.dataset.del,1)[0];saveCfg();delete state.data[c.id];delete A[c.id];delete state.err[c.id];const ca=LS.get('daily',{});delete ca[c.id];LS.set('daily',ca);if(state.sel===c.id)state.sel=cfg[0].id;render()});
+$('tick').addEventListener('click',e=>{if(!e.target.closest('#addBtn'))return;$('stkD').open=true;$('stkD').scrollIntoView({behavior:'smooth'});setTimeout(()=>$('q').focus(),400)},true);
+$('srch').addEventListener('submit',async e=>{e.preventDefault();const q=$('q').value.trim(),key=LS.get('key','');if(!q)return;
+ if(!key){$('qInfo').textContent='Für die Suche zuerst den Schlüssel unter „Datenquelle & Einstellungen“ speichern – oder „Manuell eintragen“ nutzen.';return}
+ $('qInfo').textContent='Suche …';try{const j=await td('symbol_search',{symbol:q,outputsize:30},key,t=>$('qInfo').textContent=t);const us=['NASDAQ','NYSE','OTC','NYSE ARCA','AMEX','CBOE'];
+  const r=(j.data||[]).filter(x=>/stock|depositary/i.test(x.instrument_type||'')).sort((a,b)=>(us.includes(b.exchange)?1:0)-(us.includes(a.exchange)?1:0)).slice(0,12);
+  state.found=r;$('qInfo').textContent=r.length?'Antippen zum Hinzufügen. US-Börsen stehen oben, die sind im Gratistarif.':'Nichts gefunden. Anderen Namen oder das Kürzel versuchen.';
+  $('res').innerHTML=r.map((x,i)=>`<li><button data-r="${i}"><b>${esc(x.symbol)}</b> · ${esc(x.instrument_name)}<small>${esc(x.exchange)} · ${esc(x.currency)} · ${esc(x.country||'')}${us.includes(x.exchange)?' · US-Börse':''}</small></button></li>`).join('')}
+ catch(err){$('qInfo').textContent='Suche fehlgeschlagen: '+err.message}});
+$('res').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;const x=state.found[+b.dataset.r];
+ const us=['NASDAQ','NYSE','OTC','NYSE ARCA','AMEX','CBOE'];addStock({name:x.instrument_name,sym:x.symbol,ex:us.includes(x.exchange)?'':x.exchange,ccy:x.currency})});
+$('man').addEventListener('submit',e=>{e.preventDefault();if(addStock({name:$('mName').value,sym:$('mSym').value,ex:$('mEx').value,ccy:$('mCcy').value||'USD'})){$('mName').value=$('mSym').value=$('mEx').value=''}});
+$('live').addEventListener('click',()=>loadLive());$('delKey').addEventListener('click',()=>{try{localStorage.removeItem('wr_key')}catch(e){}LS.set('auto',false);keyUI();loadDemo()});$('demo').addEventListener('click',()=>{LS.set('auto',false);loadDemo()});
 $('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(state.alarmText||'');$('copied').textContent='Kopiert.'}catch(e){$('copied').textContent='Kopieren nicht erlaubt – Werte bitte abschreiben.'}});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>A[state.sel]&&render());
 new MutationObserver(()=>A[state.sel]&&render()).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
