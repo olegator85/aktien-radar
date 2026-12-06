@@ -291,7 +291,7 @@ $('syms').addEventListener('change',e=>{const t=e.target;if(!t.dataset.f)return;
  if(f==='sym'||f==='ccy')v=v.toUpperCase();if(f==='name'&&!v)v=c.sym;c[f]=v;saveCfg();t.blur();render()});
 $('syms').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;if(cfg.length<2){$('qInfo').textContent='Mindestens eine Aktie muss in der Liste bleiben.';return}
  const c=cfg.splice(+b.dataset.del,1)[0];saveCfg();delete S.data[c.id];delete A[c.id];delete S.err[c.id];const ca=LS.get('daily',{});delete ca[c.id];LS.set('daily',ca);if(S.sel===c.id)S.sel=cfg[0].id;render()});
-$('srch').addEventListener('submit',async e=>{e.preventDefault();const q=$('q').value.trim(),key=LS.get('key','');if(!q)return;
+$('srch').addEventListener('submit',async e=>{e.preventDefault();saveTyped();const q=$('q').value.trim(),key=LS.get('key','');if(!q)return;
  if(!key){$('qInfo').textContent='Für die Suche zuerst den Twelve-Data-Schlüssel speichern, oder „Manuell eintragen“ nutzen.';return}
  $('qInfo').textContent='Suche …';try{const j=await td('symbol_search',{symbol:q,outputsize:30},key,t=>$('qInfo').textContent=t);
   const r=(j.data||[]).filter(x=>/stock|depositary/i.test(x.instrument_type||'')).sort((a,b)=>(US.includes(b.exchange)?1:0)-(US.includes(a.exchange)?1:0)).slice(0,12);S.found=r;
@@ -301,6 +301,8 @@ $('srch').addEventListener('submit',async e=>{e.preventDefault();const q=$('q').
 $('found').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;const x=S.found[+b.dataset.r];if(addStock({name:x.instrument_name,sym:x.symbol,ex:US.includes(x.exchange)?'':x.exchange,ccy:x.currency}))location.hash='aktie'});
 $('man').addEventListener('submit',e=>{e.preventDefault();if(addStock({name:$('mName').value,sym:$('mSym').value,ex:$('mEx').value,ccy:$('mCcy').value||'USD'})){$('mName').value=$('mSym').value=$('mEx').value='';location.hash='aktie'}});
 $('live').addEventListener('click',()=>loadLive());
+const saveTyped=()=>{const v=$('key').value.trim();if(v){LS.set('key',v);keyUI()}};$('key').addEventListener('change',saveTyped);
+$('fkey').addEventListener('change',()=>$('fsave').click());
 $('demo').addEventListener('click',()=>{LS.set('auto',false);loadDemo()});
 $('delKey').addEventListener('click',()=>{LS.del('key');LS.set('auto',false);keyUI();loadDemo()});
 $('fsave').addEventListener('click',()=>{const v=$('fkey').value.trim();if(v){LS.set('fkey',v);S.news={};S.earn={};LS.set('earn',{})}keyUI();loadEarnings()});
