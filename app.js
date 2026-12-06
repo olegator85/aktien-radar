@@ -131,12 +131,13 @@ function spark(c,a){const d=S.data[c.id].d.slice(-60),W=104,H=44;const lo=Math.m
 const tfg=t=>`<span class="tfg" aria-label="Trend Stunde, 4 Stunden, Tag">${[t.h,t.h4,t.d].map(v=>`<i class="${v>0?'u':v<0?'d':''}"></i>`).join('')}</span>`;
 function chgOf(c,a){const d=S.data[c.id].d;return d.length>1?a.px/d[d.length-2].c-1:0}
 
+function shortErr(m){m=String(m||'');if(/demo.*API key|apikey|api key/i.test(m))return'Schlüssel reicht nicht für dieses Kürzel (Details in Einstellungen).';if(/run out of API credits|minute/i.test(m))return'Abruf-Limit erreicht, gleich nochmal versuchen.';if(/Grow|Pro|plan/i.test(m))return'Börse nicht im Gratis-Tarif.';if(/symbol.*(missing|invalid|not found)/i.test(m))return'Kürzel bei Twelve Data unbekannt.';return m.length>90?m.slice(0,87)+'…':m}
 function renderLage(){const when=S.stamp?S.stamp.toLocaleString('de-DE',{weekday:'short',hour:'2-digit',minute:'2-digit'}):'';const ne=cfg.filter(c=>S.err[c.id]).length;
  setStat((S.mode==='live'?'Live von Twelve Data, Stand ':'Demo-Daten mit erfundenem Verlauf, erzeugt ')+when+(ne?`. ${ne} Aktie${ne>1?'n':''} ohne Daten, siehe Einstellungen.`:'.'));
  const g=[];cfg.forEach(c=>{if(A[c.id])notesFor(c.id).filter(n=>n.lvl===3).forEach(n=>g.push({n,who:c.name}))});
  $('gNotes').innerHTML=g.slice(0,4).map(x=>noteHTML(x.n,x.who)).join('');
  const rows=cfg.map(c=>({c,a:A[c.id]})).sort((x,y)=>{if(!x.a)return 1;if(!y.a)return-1;const dx=x.a.dist==null?9:Math.abs(x.a.dist)/(x.a.atrD/x.a.px),dy=y.a.dist==null?9:Math.abs(y.a.dist)/(y.a.atrD/y.a.px);return dx-dy});
- $('watch').innerHTML=rows.map(({c,a})=>{if(!a)return`<li><button data-id="${esc(c.id)}" disabled><span><span class="nm">${esc(c.name)}</span></span><span></span><span></span><span class="err">${esc(S.err[c.id]||'Keine Daten')}</span></button></li>`;
+ $('watch').innerHTML=rows.map(({c,a})=>{if(!a)return`<li><button data-id="${esc(c.id)}" disabled><span><span class="nm">${esc(c.name)}</span></span><span></span><span></span><span class="err">${esc(S.err[c.id]?shortErr(S.err[c.id]):'Keine Daten')}</span></button></li>`;
   const ch=chgOf(c,a),w=a.wm||a.wM,hot=notesFor(c.id).filter(n=>n.lvl===3).length;
   const dz=a.inZone?`<b>in Zone</b>${a.inZone.s===3?'stark':'mittel'}`:a.nearest?(Math.abs(a.dist)<0.002?'<b>direkt</b>an Zone':`<b>${pct(a.dist)}</b>bis Zone`):'<b>–</b>';
   return`<li><button data-id="${esc(c.id)}"><span><span class="nm">${esc(c.name)}${hot?'<span class="dot" title="Hinweis"></span>':''}</span><br><span class="px">${esc(nf(a.px,c.ccy))} <span class="${ch>=0?'up':'dn'}">${pct(ch)}</span></span><br><span class="wv">${w?esc(w.run):''}</span> ${tfg(a.tf)}</span>${spark(c,a)}<span class="dz">${dz}</span></button></li>`}).join('');}
@@ -186,7 +187,7 @@ function drawChart(c,a){const el=$('chart');cancelAnimationFrame(raf);if(chart){
  if(S.ov.maj)a.cM?path(a.cM,a.PM.slice(a.PM.indexOf(a.cM.pts[0])),contour,mapMaj,3,true):path(null,a.PM.slice(-8),alpha(contour,.6),mapMaj,1.5,true,2);
  if(S.ov.min)a.cm?path(a.cm,a.Pm.slice(Math.max(0,a.Pm.indexOf(a.cm.pts[0])-2)),'#b07a10',p=>snap(p.t),2,false):path(null,a.Pm.slice(-8),'rgba(176,122,16,.6)',p=>snap(p.t),1.5,false,2);
  mk.sort((x,y)=>x.time-y.time);series.setMarkers(mk);
- const lb=last(bars),drawP=(pp,col,big)=>{pp=pp.filter(q=>q.sl>=1&&q.sl<=fut.length);if(!pp.length)return;const ls=chart.addLineSeries({color:col,lineWidth:big?2:1,lineStyle:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
+ const lb=last(bars),drawP=(pp,col,big)=>{pp=pp.filter(q=>q.sl>=1&&q.sl<=fut.length);if(!pp.length)return;const ls=chart.addLineSeries({color:col,lineWidth:big?2:1,lineStyle:2,...(big&&S.tf!=='1D'?{autoscaleInfoProvider:()=>{const v=pp.map(q=>q.p).concat(lb.c);return{priceRange:{minValue:Math.max(Math.min(...v),lb.c*.9),maxValue:Math.min(Math.max(...v),lb.c*1.1)}}}}:{}),priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
   ls.setData([{time:lb.t,value:lb.c},...pp.map(q=>({time:fut[q.sl-1],value:q.p}))]);ls.setMarkers(pp.map(q=>({time:fut[q.sl-1],position:q.up?'aboveBar':'belowBar',color:col,shape:big?'circle':'square',size:big?1:0.5,text:'('+q.lbl+')'})))};
  drawP(pM,course,true);drawP(pm,course,false);
  scen.forEach(s=>{const pts=[{time:lb.t,value:lb.c}];s.to.forEach((p,i)=>{if(p&&fut[sSl[i]-1])pts.push({time:fut[sSl[i]-1],value:p})});if(pts.length>1)chart.addLineSeries({color:alpha(s.k==='b'?bull:bear,.75),lineWidth:2,lineStyle:1,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false}).setData(pts)});
