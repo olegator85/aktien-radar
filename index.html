@@ -36,7 +36,9 @@ h2{font-size:20px;margin:0 0 10px;line-height:1.2}
 .seg button{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:999px;padding:6px 14px;min-height:40px;font:inherit;font-size:14px;cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 button:focus-visible,input:focus-visible{outline:3px solid var(--maj);outline-offset:2px}
-.fig{position:relative;height:clamp(340px,56vh,560px);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.fig{position:relative;height:clamp(300px,48vh,500px);border:1px solid var(--line);border-radius:12px 12px 0 0;overflow:hidden}
+.rfig{position:relative;height:96px;border:1px solid var(--line);border-top:0;border-radius:0 0 12px 12px;overflow:hidden}#rsiC{position:absolute;inset:0}
+.rlab{position:absolute;left:8px;top:4px;font-size:12px;color:var(--mute);z-index:2;pointer-events:none}
 #chart{position:absolute;inset:0}
 .legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mute);margin-top:6px}
 .legend i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:5px;border-radius:2px}
@@ -79,11 +81,11 @@ details{border-top:1px solid var(--line)}summary{padding:14px 0;font-weight:700;
   <div class="seg" id="tf" role="group" aria-label="Zeiteinheit">
     <button data-tf="1h" aria-pressed="true">1 Std</button><button data-tf="4h" aria-pressed="false">4 Std</button><button data-tf="1D" aria-pressed="false">Tag</button>
   </div>
-  <div class="fig"><div id="chart"></div></div>
+  <div class="fig"><div id="chart"></div></div><div class="rfig"><span class="rlab">RSI 14</span><div id="rsiC"></div></div>
   <div class="seg" id="ov" role="group" aria-label="Einblendungen">
     <button data-ov="maj" aria-pressed="true">Große Welle</button><button data-ov="min" aria-pressed="true">Kleine Welle</button><button data-ov="fib" aria-pressed="true">Fibonacci</button><button data-ov="prj" aria-pressed="true">Projektion</button><button data-ov="ma" aria-pressed="true">Gleitende Ø</button>
   </div>
-  <div class="legend"><span><i style="background:var(--maj)"></i>übergeordnete Welle (Tag)</span><span><i style="background:var(--min)"></i>untergeordnete Welle (Stunde)</span><span><i style="background:var(--fib)"></i>Fibonacci</span><span id="maLeg"></span><span>gestrichelt mit (Zahl): projizierte nächste Wellenpunkte</span><span>unten: RSI 14</span></div>
+  <div class="legend"><span><i style="background:var(--maj)"></i>übergeordnete Welle (Tag)</span><span><i style="background:var(--min)"></i>untergeordnete Welle (Stunde)</span><span><i style="background:var(--fib)"></i>Fibonacci</span><span id="maLeg"></span><span>gestrichelt mit (Zahl): projizierte nächste Wellenpunkte</span></div>
 </section>
 
 <section class="band"><h2>Lage der Wellen</h2><div class="grid2" id="waves"></div></section>
@@ -118,7 +120,7 @@ details{border-top:1px solid var(--line)}summary{padding:14px 0;font-weight:700;
   <div id="errs" class="err"></div>
   <p style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="live">Live laden</button><button class="btn ghost" id="demo">Demo-Daten</button><button class="btn ghost" id="delKey">Schlüssel löschen</button></p>
 </details>
-<p class="note">Automatische Elliott-Zählung: Hoch- und Tiefpunkte werden mit einem ZigZag-Filter (ATR-abhängig) gesucht und gegen die Elliott-Regeln geprüft (Welle 2 nicht unter den Start, Welle 3 nicht die kürzeste, Welle 4 ohne Überlappung mit Welle 1). Es ist eine wahrscheinliche Zählung, keine Gewissheit. Keine Anlageberatung.</p>
+<p class="note">Automatische Elliott-Zählung: Hoch- und Tiefpunkte werden mit einem ZigZag-Filter (ATR-abhängig) gesucht und gegen die Elliott-Regeln geprüft (Welle 2 nicht unter den Start, Welle 3 nicht die kürzeste, Welle 4 ohne Überlappung mit Welle 1). Es ist eine wahrscheinliche Zählung, keine Gewissheit. Projizierte Punkte nutzen typische Fibonacci-Verhältnisse; die Kursniveaus sind die Aussage, der Zeitpunkt ist nur grob geschätzt. Charts: <a href="https://www.tradingview.com/">TradingView Lightweight Charts</a>. Keine Anlageberatung.</p>
 </section>
 
 <script>/* TradingView Lightweight Charts v4.2.0, Apache-2.0 License, Copyright (c) 2024 TradingView, Inc. https://github.com/tradingview/lightweight-charts */
@@ -170,7 +172,7 @@ const DURF={2:0.7,3:1.4,4:0.8,5:1,6:1,7:0.6,8:1};
 function proj(c,len,px){if(!c)return[];const d=c.d,v=c.pts.map(x=>x.p),I=c.pts.map(x=>x.i),last=c.pts[c.n];let m=c.n,cur=null;
  const ds=[];for(let k=1;k<=c.n;k++)if(!(k===c.n&&last.prov))ds.push(I[k]-I[k-1]);const avg=ds.length?ds.reduce((a,b)=>a+b,0)/ds.length:10;
  if(last.prov){cur=last.p;m--;v.length=m+1;I.length=m+1}
- const L=(a,b)=>Math.abs(v[b]-v[a]),upw=j=>((j<=5)?(j%2===1):(j%2===0))===(d>0),out=[];
+ const L=(a,b)=>Math.abs(v[b]-v[a]),upw=j=>(j%2===1)===(d>0),out=[];
  for(let j=m+1;j<=8&&out.length<3;j++){let t,note=PNOTE[j];
   if(j===2)t=v[1]-d*0.618*L(0,1);else if(j===3)t=v[2]+d*1.618*L(0,1);else if(j===4){t=v[3]-d*0.382*L(2,3);if(d*(t-v[1])<=0)t=v[1]+d*0.05*L(0,1)}
   else if(j===5)t=v[4]+d*L(0,1);else if(j===6)t=v[5]-d*0.382*Math.abs(v[5]-v[0]);else if(j===7)t=v[6]+d*0.618*L(5,6);else if(j===8)t=v[7]-d*L(5,6);else break;
@@ -196,7 +198,7 @@ const RUN={1:'Welle 1 (Impuls) läuft',2:'Welle 2 (Korrektur) läuft',3:'Welle 3
 const NEXT={1:'danach Welle 2 (Rücksetzer)',2:'danach Welle 3 (starker Schub)',3:'danach Welle 4 (Rücksetzer)',4:'danach Welle 5 (letzter Schub)',5:'danach ABC-Korrektur',6:'danach Welle B (Erholung)',7:'danach Welle C',8:'danach neuer Impuls möglich'};
 function waveInfo(c){if(!c)return null;const v=c.pts.map(x=>x.p),n=c.n,last=c.pts[n];
  const inv={1:v[0],2:v[0],3:v[2],4:v[1],5:v[4],6:v[5],7:v[5],8:v[7]}[n];
- const impulseUp=c.d>0,curUp=(n<=5?(n%2===1):(n%2===0))===impulseUp;
+ const impulseUp=c.d>0,curUp=(n%2===1)===impulseUp;
  return{run:last.prov?RUN[n]:RUN[Math.min(n+1,8)]||'Neuer Impuls möglich',next:last.prov?NEXT[n]:NEXT[Math.min(n+1,8)]||'',
   inv,curUp:last.prov?curUp:!curUp,trend:impulseUp?'aufwärts':'abwärts',start:c.pts[0]}}
 const FR=[0.236,0.382,0.5,0.618,0.786],FX=[1.272,1.618];
@@ -292,15 +294,15 @@ function render(){renderErrs();renderSyms();if(!A[state.sel]){const f=cfg.find(c
  const ne=cfg.filter(x=>state.err[x.id]).length;setSrc((state.mode==='live'?'Live · Twelve Data · Stand ':'Demo-Daten (erfundener Verlauf, nicht der echte Kurs) · erzeugt ')+when+(ne?` · ${ne} Aktie(n) mit Fehler`:''));
  drawChart(c,a);renderWaves(a,c);renderStats(a);renderScen(a,c);renderFibs(a,c)}
 
-let chart=null;
+let chart=null,chart2=null;
 const probe=document.createElement('i');probe.style.display='none';document.body.appendChild(probe);
 function css(v){probe.style.color='var('+v+')';return getComputedStyle(probe).color}
 function drawChart(c,a){const el=$('chart');if(!window.LightweightCharts){el.innerHTML='<p style="padding:16px">Chart-Bibliothek konnte nicht geladen werden.</p>';return}
- if(chart){chart.remove();chart=null}const ink=css('--ink'),line=css('--line'),mute=css('--mute');
+ if(chart){chart.remove();chart=null}if(chart2){chart2.remove();chart2=null}const ink=css('--ink'),line=css('--line'),mute=css('--mute');
  chart=LightweightCharts.createChart(el,{autoSize:true,layout:{background:{color:'transparent'},textColor:mute,fontFamily:'Manrope, sans-serif'},
-  grid:{vertLines:{color:line},horzLines:{color:line}},rightPriceScale:{borderColor:line,scaleMargins:{top:0.06,bottom:0.24}},
+  grid:{vertLines:{color:line},horzLines:{color:line}},rightPriceScale:{borderColor:line,minimumWidth:76,scaleMargins:{top:0.06,bottom:0.06}},
   timeScale:{borderColor:line,timeVisible:state.tf!=='1D',rightOffset:6,tickMarkFormatter:(t,ty)=>{const x=new Date(t*1000);return ty<3?x.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'}):x.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})}},
-  localization:{locale:'de-DE',timeFormatter:t=>new Date(t*1000).toLocaleString('de-DE',state.tf==='1D'?{day:'2-digit',month:'2-digit',year:'2-digit'}:{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}),priceFormatter:p=>nf(p)},
+  localization:{locale:'de-DE',timeFormatter:t=>new Date(t*1000).toLocaleString('de-DE',state.tf==='1D'?{day:'2-digit',month:'2-digit',year:'2-digit'}:{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}),priceFormatter:p=>p.toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:p<1?4:2})},
   crosshair:{mode:0},handleScale:{axisPressedMouseMove:true}});
  const D=state.data[c.id],bars=state.tf==='1h'?D.h:state.tf==='4h'?to4h(D.h):D.d;const times=bars.map(b=>b.t);
  const s=chart.addCandlestickSeries({upColor:css('--up'),downColor:css('--dn'),borderVisible:false,wickUpColor:css('--up'),wickDownColor:css('--dn'),priceLineColor:ink});
@@ -320,19 +322,23 @@ function drawChart(c,a){const el=$('chart');if(!window.LightweightCharts){el.inn
  if(state.ov.maj)path(a.cM,a.cM?a.PM.slice(a.PM.indexOf(a.cM.pts[0])):a.PM,css('--maj'),mapMaj,3,true);
  if(state.ov.min&&state.tf!=='1D')path(a.cm,a.cm?a.Pm.slice(Math.max(0,a.Pm.indexOf(a.cm.pts[0])-2)):a.Pm.slice(-10),css('--min'),p=>snap(p.t),2,false);
  mk.sort((x,y)=>x.time-y.time);s.setMarkers(mk);
- const lb=bars[bars.length-1];const drawP=(pp,col,big)=>{if(!pp.length)return;const ls=chart.addLineSeries({color:col,lineWidth:big?2:1,lineStyle:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
+ const lb=bars[bars.length-1];const drawP=(pp,col,big)=>{pp=pp.filter(q=>q.sl>=1&&q.sl<=fut.length);if(!pp.length)return;const ls=chart.addLineSeries({color:col,lineWidth:big?2:1,lineStyle:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
   ls.setData([{time:lb.t,value:lb.c},...pp.map(q=>({time:fut[q.sl-1],value:q.p}))]);
   ls.setMarkers(pp.map(q=>({time:fut[q.sl-1],position:q.up?'aboveBar':'belowBar',color:col,shape:big?'circle':'square',size:big?1:0.5,text:'('+q.lbl+')'})))};
  drawP(pM,css('--maj'),true);drawP(pm,css('--min'),false);
- const vis=Math.min(state.tf==='1D'?120:80,Math.max(4,...(state.tf==='1D'?pM:pm).map(q=>q.sl+3)));
+ const hist=state.tf==='1h'?120:state.tf==='4h'?110:160;const vis=Math.min(Math.round(hist*0.35),Math.max(4,...(state.tf==='1D'?pM:pm).map(q=>q.sl+3)));
  if(state.ov.fib){const f=state.tf==='1D'?a.fM:a.fm;if(f){f.ret.forEach(x=>s.createPriceLine({price:x.p,color:css('--fib'),lineWidth:1,lineStyle:2,axisLabelVisible:true,title:(x.f*100).toFixed(1)+'%'}));f.ext.forEach(x=>s.createPriceLine({price:x.p,color:css('--fib'),lineWidth:1,lineStyle:1,axisLabelVisible:true,title:'Ziel '+x.f}))}}
  if(state.ov.ma){const cl=bars.map(b=>b.c);const mas=state.tf==='1D'?[[sma(cl,50),'#d97706','SMA 50'],[sma(cl,200),'#64748b','SMA 200']]:[[ema(cl,9),'#d97706','EMA 9'],[ema(cl,21),'#64748b','EMA 21']];
   mas.forEach(([arr,col])=>chart.addLineSeries({color:col,lineWidth:1,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false}).setData(bars.map((b,i)=>arr[i]==null?null:{time:b.t,value:arr[i]}).filter(Boolean)));
   $('maLeg').innerHTML=`<i style="background:#d97706"></i>${mas[0][2]} <i style="background:#64748b;margin-left:8px"></i>${mas[1][2]}`}else $('maLeg').textContent='';
- const r=rsi(bars.map(b=>b.c));const rs=chart.addLineSeries({priceScaleId:'rsi',color:css('--maj'),lineWidth:1,priceLineVisible:false,lastValueVisible:true});
- rs.setData(bars.map((b,i)=>r[i]==null?null:{time:b.t,value:r[i]}).filter(Boolean));chart.priceScale('rsi').applyOptions({scaleMargins:{top:0.8,bottom:0.02}});
- [70,30].forEach(v=>rs.createPriceLine({price:v,color:mute,lineWidth:1,lineStyle:3,axisLabelVisible:false}));
- chart.timeScale().setVisibleLogicalRange({from:Math.max(0,bars.length-(state.tf==='1h'?120:state.tf==='4h'?110:160)),to:bars.length+vis})}
+ const r=rsi(bars.map(b=>b.c));
+ chart2=LightweightCharts.createChart($('rsiC'),{autoSize:true,layout:{attributionLogo:false,background:{color:'transparent'},textColor:mute,fontFamily:'Manrope, sans-serif'},grid:{vertLines:{color:line},horzLines:{visible:false}},
+  rightPriceScale:{borderColor:line,minimumWidth:76,scaleMargins:{top:0.12,bottom:0.08}},timeScale:{visible:false,rightOffset:6},crosshair:{mode:0},localization:{locale:'de-DE',priceFormatter:p=>p.toFixed(0)}});
+ const rs=chart2.addLineSeries({color:css('--maj'),lineWidth:1,priceLineVisible:false,lastValueVisible:true,autoscaleInfoProvider:()=>({priceRange:{minValue:10,maxValue:90}})});
+ rs.setData(bars.map((b,i)=>r[i]==null?{time:b.t}:{time:b.t,value:r[i]}).concat(fut.map(t=>({time:t}))));
+ [70,50,30].forEach(v=>rs.createPriceLine({price:v,color:mute,lineWidth:1,lineStyle:v===50?1:3,axisLabelVisible:true,title:''}));
+ let sync=false;const link=(x,y)=>x.timeScale().subscribeVisibleLogicalRangeChange(rg=>{if(!rg||sync)return;sync=true;y.timeScale().setVisibleLogicalRange(rg);sync=false});link(chart,chart2);link(chart2,chart);
+ chart.timeScale().setVisibleLogicalRange({from:Math.max(0,bars.length-hist),to:bars.length+vis})}
 
 function waveCard(title,w,cnt,ccy,deg,pr){if(!w)return`<div class="card"><div class="k">${title}</div><div class="v">Keine eindeutige Zählung</div><div class="muted">Zu wenige klare Wendepunkte bei ${deg}.</div></div>`;
  const seq=cnt.pts.slice(1).map((p,k)=>LBL[k+1]+(p.prov?'?':'')).join(' – ');
