@@ -2,13 +2,20 @@
 from __future__ import annotations
 
 import dataclasses
+import json
+import os
+import shutil
+import subprocess
 from datetime import date, timedelta
 from pathlib import Path
+
+import pytest
 
 from morgen.config import lade_konfig
 from morgen.kern.bars import Bar
 
-KONFIG = lade_konfig(Path("config/morgen.json"))
+WURZEL = Path(__file__).resolve().parent.parent
+KONFIG = lade_konfig(WURZEL / "config" / "morgen.json")
 
 
 def bar(datum, c, o=None, h=None, l=None, v=1000, vorlaeufig=False) -> Bar:
@@ -72,3 +79,20 @@ def signale_an(n: int, *tage: int) -> list[str | None]:
     for t in tage:
         s[t] = "gruen"
     return s
+
+
+def engine(aufgabe: str, **daten) -> dict:
+    """Ruft tools/engine_lauf.mjs auf (engine.js über Node).
+
+    Ohne Node wird der Test lokal übersprungen; in CI (Umgebungsvariable CI) ist Node Pflicht.
+    """
+    if shutil.which("node") is None:
+        if os.environ.get("CI"):
+            pytest.fail("Node fehlt, in CI sind die Kreuztests Pflicht")
+        pytest.skip("Node fehlt")
+    eingabe = json.dumps({"aufgabe": aufgabe, **daten}, default=dataclasses.asdict)
+    lauf = subprocess.run(["node", str(WURZEL / "tools" / "engine_lauf.mjs")], input=eingabe,
+                          capture_output=True, text=True, timeout=120)
+    if lauf.returncode:
+        raise RuntimeError(f"engine_lauf.mjs: {lauf.stderr.strip()}")
+    return json.loads(lauf.stdout)

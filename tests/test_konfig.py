@@ -5,7 +5,7 @@ import pytest
 
 from morgen.config import konfig_hash, lade_konfig
 
-STANDARD = Path("config/morgen.json")
+STANDARD = Path(__file__).resolve().parent.parent / "config" / "morgen.json"
 
 
 def _schreibe(tmp_path, aenderung):
