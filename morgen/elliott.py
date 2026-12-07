@@ -33,6 +33,7 @@ def elliott(tage: list[Bar], stunden: list[Bar] | None) -> tuple[dict | None, st
     """Rückgabe (Ergebnis, Hinweis). Ergebnis None heißt: keine Zählung, der Hinweis sagt warum."""
     if not tage:
         return None, "Keine Tageskerzen für die Elliott-Zählung"
+    stunden = stunden or None  # eine leere Liste zählt wie keine Stundenkerzen
     node = shutil.which("node")
     if node is None:
         return None, "Node.js fehlt, die Elliott-Zählung entfällt"

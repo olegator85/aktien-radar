@@ -25,7 +25,8 @@ class Bar:
     vorlaeufig: bool = False
 
 
-def _ist_iso_datum(datum: object) -> bool:
+def ist_iso_datum(datum: object) -> bool:
+    """Wahr, wenn `datum` ein gültiges Tagesdatum im Format JJJJ-MM-TT ist."""
     if not isinstance(datum, str) or not _ISO_DATUM.fullmatch(datum):
         return False
     try:
@@ -48,7 +49,7 @@ def pruefe(bars: list[Bar]) -> list[str]:
     """
     warnungen: list[str] = []
     for i, b in enumerate(bars):
-        if not _ist_iso_datum(b.datum):
+        if not ist_iso_datum(b.datum):
             raise ValueError(f"Datum {b.datum!r} ist nicht im Format JJJJ-MM-TT")
         if b.vorlaeufig and i != len(bars) - 1:
             raise ValueError(f"Die vorläufige Kerze vom {b.datum} ist nicht die letzte")

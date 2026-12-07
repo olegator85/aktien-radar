@@ -1,0 +1,340 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Wellen-Radar: Laufdatei der Morgenanalyse",
+  "description": "Eine JSON-Datei je Lauf. Der Block „kern“ hängt nur von den Eingaben ab (Kerzen, Wechselkurs, Konfiguration, Kern-Version) und wird kanonisch geschrieben: Schlüssel sortiert, ohne Leerzeichen, Zahlen auf 10 signifikante Stellen. Anteile stehen als Dezimalzahl (0.08 = 8 %), Preise in USD, wenn nicht anders angegeben. Phase 2 ergänzt die Blöcke „lauf“, „ki_eingaben“ und „ki“.",
+  "type": "object",
+  "required": ["schema", "kern"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {"const": "wellen-radar/lauf@1", "description": "Name und Version dieses Formats."},
+    "kern": {"$ref": "#/$defs/kern"}
+  },
+  "$defs": {
+    "datum": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "description": "Handelstag JJJJ-MM-TT."},
+    "zeitpunkt": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2}:\\d{2}Z)?$", "description": "Handelstag JJJJ-MM-TT oder bei Stundenkerzen Zeitpunkt in UTC (JJJJ-MM-TTThh:mm:ssZ)."},
+    "hash": {"type": "string", "pattern": "^[0-9a-f]{64}$", "description": "SHA-256 als Hex-Text."},
+    "preis": {"type": "number", "exclusiveMinimum": 0, "description": "Preis in USD."},
+    "anteil": {"type": "number", "minimum": 0, "maximum": 1, "description": "Anteil zwischen 0 und 1 (0.25 = 25 %)."},
+    "anteil_oder_null": {"type": ["number", "null"], "minimum": 0, "maximum": 1, "description": "Anteil zwischen 0 und 1; null, wenn es keine Fälle gibt."},
+    "zahl_oder_null": {"type": ["number", "null"]},
+    "text_oder_null": {"type": ["string", "null"]},
+    "bereich": {
+      "type": "array", "minItems": 2, "maxItems": 2,
+      "prefixItems": [{"$ref": "#/$defs/anteil"}, {"$ref": "#/$defs/anteil"}],
+      "description": "95-%-Bereich nach Wilson (z = 1.959963984540054): [untere Grenze, obere Grenze]. Bei n = 0 ist er [0, 1]."
+    },
+    "merkmal": {"type": "string", "enum": ["trend", "rsi", "abstand", "volumen"]},
+
+    "kern": {
+      "type": "object",
+      "description": "Ergebnis des Rechenkerns. Hängt nur von den Eingaben ab; gleiche Eingaben liefern dieselben Bytes.",
+      "required": ["kern_version", "eingabe_hash", "kern_hash", "konfig_hash", "fx", "aktien"],
+      "additionalProperties": false,
+      "properties": {
+        "kern_version": {"type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$", "description": "Version der Rechenregeln (KERN_VERSION). Sie steigt, wenn sich bei gleichen Eingaben ein Ergebnis ändern kann."},
+        "eingabe_hash": {"$ref": "#/$defs/hash", "description": "SHA-256 der exakten Eingaben: Kerzen je Aktie (Tag und Stunde), Wechselkurs mit Datum, konfig_hash und kern_version."},
+        "kern_hash": {"$ref": "#/$defs/hash", "description": "SHA-256 des kanonisch geschriebenen Blocks „kern“ ohne das Feld kern_hash."},
+        "konfig_hash": {"$ref": "#/$defs/hash", "description": "SHA-256 der Konfiguration (config/morgen.json nach dem Laden)."},
+        "fx": {
+          "type": "object", "description": "Wechselkurs für die Umrechnung in Euro.",
+          "required": ["usd_eur", "datum"], "additionalProperties": false,
+          "properties": {
+            "usd_eur": {"type": "number", "exclusiveMinimum": 0, "description": "Wert von 1 USD in EUR."},
+            "datum": {"$ref": "#/$defs/datum", "description": "Tag, für den der Kurs gilt."}
+          }
+        },
+        "aktien": {
+          "type": "object", "description": "Ergebnis je Aktie, Schlüssel ist das Symbol. Fällt eine Aktie wegen eines Datenfehlers aus, steht dort nur der Fehler.",
+          "propertyNames": {"minLength": 1},
+          "additionalProperties": {"oneOf": [{"$ref": "#/$defs/aktie"}, {"$ref": "#/$defs/aktie_fehler"}]}
+        }
+      }
+    },
+
+    "aktie_fehler": {
+      "type": "object", "description": "Diese Aktie konnte nicht berechnet werden; die anderen sind davon nicht betroffen.",
+      "required": ["name", "fehler"], "additionalProperties": false,
+      "properties": {
+        "name": {"type": "string", "description": "Name aus der Watchlist."},
+        "fehler": {"type": "string", "minLength": 1, "description": "Grund, z. B. ein doppelter Tag oder ein ungültiger Kurs."}
+      }
+    },
+
+    "aktie": {
+      "type": "object", "description": "Vollständiges Ergebnis für eine Aktie.",
+      "required": ["name", "daten", "kurs", "indikatoren", "fibonacci", "setup", "wahrscheinlichkeiten", "backtest", "elliott", "ampel", "hinweise"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {"type": "string", "description": "Name aus der Watchlist."},
+        "daten": {
+          "type": "object", "description": "Welche Kerzen eingeflossen sind.",
+          "required": ["von", "bis", "kerzen", "stunden", "vorlaeufig", "warnungen"], "additionalProperties": false,
+          "properties": {
+            "von": {"$ref": "#/$defs/datum", "description": "Erster Handelstag."},
+            "bis": {"$ref": "#/$defs/datum", "description": "Letzter Handelstag (gegebenenfalls die vorläufige Kerze)."},
+            "kerzen": {"type": "integer", "minimum": 1, "description": "Anzahl Tageskerzen."},
+            "stunden": {"type": "integer", "minimum": 0, "description": "Anzahl Stundenkerzen; 0, wenn keine vorlagen."},
+            "vorlaeufig": {"type": "boolean", "description": "Wahr, wenn die letzte Tageskerze vorläufig ist (Handelstag läuft noch). Sie bestimmt nur Kurs, Indikatoren und Merkmale von heute, nie Fälle oder Backtest."},
+            "warnungen": {"type": "array", "items": {"type": "string"}, "description": "Datenwarnungen, z. B. Kurssprünge über 60 % (Split oder Datenfehler) oder Kerzen vor dem Startdatum der Aktie."}
+          }
+        },
+        "kurs": {
+          "type": "object", "description": "Letzter Kurs (Schluss der letzten Tageskerze).",
+          "required": ["usd", "eur", "datum", "vorlaeufig"], "additionalProperties": false,
+          "properties": {
+            "usd": {"$ref": "#/$defs/preis"},
+            "eur": {"type": "number", "exclusiveMinimum": 0, "description": "Kurs in EUR = usd × fx.usd_eur."},
+            "datum": {"$ref": "#/$defs/datum"},
+            "vorlaeufig": {"type": "boolean", "description": "Wahr, wenn der Kurs aus der vorläufigen Kerze stammt."}
+          }
+        },
+        "indikatoren": {
+          "type": "object", "description": "Werte am letzten Tag; null, wenn die Historie dafür zu kurz ist.",
+          "required": ["sma20", "sma50", "sma200", "ema20", "ema50", "ema200", "rsi14", "atr14", "atr14_pct", "volumentrend"],
+          "additionalProperties": false,
+          "properties": {
+            "sma20": {"$ref": "#/$defs/zahl_oder_null", "description": "Gleitender Durchschnitt der Schlusskurse über 20 Tage."},
+            "sma50": {"$ref": "#/$defs/zahl_oder_null", "description": "Gleitender Durchschnitt über 50 Tage."},
+            "sma200": {"$ref": "#/$defs/zahl_oder_null", "description": "Gleitender Durchschnitt über 200 Tage."},
+            "ema20": {"$ref": "#/$defs/zahl_oder_null", "description": "Exponentieller Durchschnitt über 20 Tage (k = 2/(n+1), Start mit dem ersten Schluss)."},
+            "ema50": {"$ref": "#/$defs/zahl_oder_null", "description": "Exponentieller Durchschnitt über 50 Tage."},
+            "ema200": {"$ref": "#/$defs/zahl_oder_null", "description": "Exponentieller Durchschnitt über 200 Tage."},
+            "rsi14": {"type": ["number", "null"], "minimum": 0, "maximum": 100, "description": "RSI nach Wilder über 14 Tage."},
+            "atr14": {"type": "number", "minimum": 0, "description": "Durchschnittliche Tagesspanne (ATR nach Wilder, 14 Tage) in USD."},
+            "atr14_pct": {"type": "number", "minimum": 0, "description": "ATR14 geteilt durch den Kurs, als Anteil."},
+            "volumentrend": {"type": ["number", "null"], "minimum": 0, "description": "Durchschnittsvolumen 20 Tage geteilt durch 60 Tage."}
+          }
+        },
+        "fibonacci": {
+          "description": "Fibonacci-Marken vom letzten relevanten Swing (ZigZag mit max(10 %, 2,5 × ATR14/Kurs)); null bei weniger als zwei Wendepunkten.",
+          "oneOf": [{"type": "null"}, {
+            "type": "object", "required": ["von", "bis", "richtung", "retracements", "erweiterungen"], "additionalProperties": false,
+            "properties": {
+              "von": {"type": "object", "required": ["datum", "preis"], "additionalProperties": false,
+                      "properties": {"datum": {"$ref": "#/$defs/datum"}, "preis": {"$ref": "#/$defs/preis"}},
+                      "description": "Startpunkt des Swings."},
+              "bis": {"type": "object", "required": ["datum", "preis", "vorlaeufig"], "additionalProperties": false,
+                      "properties": {"datum": {"$ref": "#/$defs/datum"}, "preis": {"$ref": "#/$defs/preis"}, "vorlaeufig": {"type": "boolean"}},
+                      "description": "Endpunkt des Swings; vorläufig, solange der Wendepunkt nicht bestätigt ist."},
+              "richtung": {"enum": ["auf", "ab"], "description": "Richtung des Swings."},
+              "retracements": {"type": "array", "items": {"$ref": "#/$defs/fib_marke"}, "description": "Rücksetzer: bis − (bis − von) × f."},
+              "erweiterungen": {"type": "array", "items": {"$ref": "#/$defs/fib_marke"}, "description": "Ziele: von + (bis − von) × f."}
+            }
+          }]
+        },
+        "setup": {
+          "description": "Merkmale von heute; null, wenn die Historie dafür zu kurz ist (unter 70 Handelstage).",
+          "oneOf": [{"type": "null"}, {
+            "type": "object", "required": ["trend", "rsi", "abstand", "volumen"], "additionalProperties": false,
+            "properties": {
+              "trend": {"enum": ["auf", "ab", "gemischt"], "description": "auf: Schluss über SMA50 und SMA50 höher als vor 20 Tagen; ab: umgekehrt; sonst gemischt."},
+              "rsi": {"enum": ["tief", "mitte", "hoch"], "description": "RSI14 unter 35, 35 bis 65, über 65."},
+              "abstand": {"enum": ["unter", "nah", "ueber"], "description": "(Schluss − SMA20)/ATR14 unter −1, zwischen −1 und +1, über +1."},
+              "volumen": {"enum": ["fallend", "normal", "steigend"], "description": "Volumentrend unter 0,8, 0,8 bis 1,2, über 1,2."}
+            }
+          }]
+        },
+        "wahrscheinlichkeiten": {
+          "type": "array", "items": {"$ref": "#/$defs/schaetzung"},
+          "description": "Eine Schätzung je Horizont (config: horizonte), in dieser Reihenfolge."
+        },
+        "backtest": {"$ref": "#/$defs/backtest"},
+        "elliott": {
+          "description": "Elliott-Zählung aus engine.js; null, wenn sie nicht berechnet werden konnte (Grund unter „hinweise“).",
+          "oneOf": [{"type": "null"}, {"$ref": "#/$defs/elliott"}]
+        },
+        "ampel": {
+          "type": "object", "description": "Ampel nach fester Regel für den Ampel-Horizont (Standard 10 Tage).",
+          "required": ["farbe", "gruende"], "additionalProperties": false,
+          "properties": {
+            "farbe": {"enum": ["gruen", "gelb", "rot"], "description": "gruen: Kauf erwägen; gelb: abwarten/halten; rot: nicht kaufen, Absicherung prüfen."},
+            "gruende": {"type": "array", "minItems": 1, "items": {"type": "string"}, "description": "Begründung in festen Sätzen mit den Zahlen der Regel."}
+          }
+        },
+        "hinweise": {"type": "array", "items": {"type": "string"}, "description": "Hinweise zur Auswertung, z. B. „Ohne Stundenkerzen nur die große Welle“."}
+      }
+    },
+
+    "fib_marke": {
+      "type": "object", "required": ["f", "preis"], "additionalProperties": false,
+      "properties": {"f": {"type": "number", "exclusiveMinimum": 0, "description": "Fibonacci-Faktor, z. B. 0.618."}, "preis": {"type": "number"}}
+    },
+
+    "stufenzeile": {
+      "type": "object", "required": ["stufe", "n", "n_tage", "p_auf", "p_auf_bereich", "p_ab", "p_ab_bereich"],
+      "properties": {
+        "stufe": {"type": "array", "items": {"$ref": "#/$defs/merkmal"}, "description": "Merkmale, die mit heute übereinstimmen müssen; leer = Basisrate über alle Tage mit Merkmalen."},
+        "n": {"type": "integer", "minimum": 0, "description": "Unabhängige Fälle: nach einem gezählten Tag werden die nächsten h−1 Tage übersprungen."},
+        "n_tage": {"type": "integer", "minimum": 0, "description": "Alle passenden Tage mit bekanntem Ergebnis."},
+        "p_auf": {"$ref": "#/$defs/anteil_oder_null", "description": "Anteil der Fälle mit Rendite über +schwelle_auf nach h Tagen."},
+        "p_auf_bereich": {"$ref": "#/$defs/bereich"},
+        "p_ab": {"$ref": "#/$defs/anteil_oder_null", "description": "Anteil der Fälle mit Rendite unter −schwelle_ab nach h Tagen."},
+        "p_ab_bereich": {"$ref": "#/$defs/bereich"}
+      }
+    },
+
+    "schaetzung": {
+      "description": "Bedingte Häufigkeit für einen Horizont. Hauptwert ist die genaueste Lockerungsstufe mit n ≥ min_n; reicht keine, zählt die Stufe (Trend) mit Warnung.",
+      "allOf": [{"$ref": "#/$defs/stufenzeile"}],
+      "type": "object",
+      "required": ["horizont", "schwelle_auf", "schwelle_ab", "basis", "warnung", "stufen"],
+      "unevaluatedProperties": false,
+      "properties": {
+        "horizont": {"type": "integer", "minimum": 1, "description": "Handelstage von Schluss t bis Schluss t+h."},
+        "schwelle_auf": {"type": "number", "exclusiveMinimum": 0, "description": "X: „auf“ heißt Rendite über +X."},
+        "schwelle_ab": {"type": "number", "exclusiveMinimum": 0, "description": "Y: „ab“ heißt Rendite unter −Y."},
+        "basis": {
+          "type": "object", "description": "Basisrate über alle Tage mit Merkmalen, zum Vergleich.",
+          "required": ["n", "p_auf", "p_ab"], "additionalProperties": false,
+          "properties": {"n": {"type": "integer", "minimum": 0}, "p_auf": {"$ref": "#/$defs/anteil_oder_null"}, "p_ab": {"$ref": "#/$defs/anteil_oder_null"}}
+        },
+        "warnung": {"$ref": "#/$defs/text_oder_null", "description": "„Weniger als 30 unabhängige Fälle – Ergebnis unsicher“, wenn keine Stufe genug Fälle hat; sonst null."},
+        "stufen": {
+          "type": "array", "items": {"$ref": "#/$defs/stufenzeile_streng"}, "minItems": 5, "maxItems": 5,
+          "description": "Alle Lockerungsstufen: (Trend, RSI, Abstand, Volumen), (Trend, RSI, Abstand), (Trend, RSI), (Trend), Basis."
+        }
+      }
+    },
+
+    "stufenzeile_streng": {
+      "allOf": [{"$ref": "#/$defs/stufenzeile"}],
+      "unevaluatedProperties": false
+    },
+
+    "trade": {
+      "type": "object", "required": ["signal_datum", "einstieg_datum", "einstieg", "ausstieg_datum", "ausstieg", "rendite"],
+      "additionalProperties": false,
+      "properties": {
+        "signal_datum": {"$ref": "#/$defs/datum", "description": "Tag t mit Ampel grün."},
+        "einstieg_datum": {"$ref": "#/$defs/datum", "description": "Tag t+1."},
+        "einstieg": {"$ref": "#/$defs/preis", "description": "Eröffnung(t+1) × (1 + Slippage)."},
+        "ausstieg_datum": {"$ref": "#/$defs/datum", "description": "Tag t+h."},
+        "ausstieg": {"$ref": "#/$defs/preis", "description": "Schluss(t+h) × (1 − Slippage)."},
+        "rendite": {"type": "number", "description": "Ausstieg/Einstieg − 1 − 2 × Gebühr/Positionsgröße."}
+      }
+    },
+
+    "strategie": {
+      "type": "object", "required": ["trades", "trefferquote", "avg_gewinn", "avg_verlust", "rendite", "max_drawdown", "liste"],
+      "additionalProperties": false,
+      "properties": {
+        "trades": {"type": "integer", "minimum": 0, "description": "Abgeschlossene Trades (nie zwei gleichzeitig)."},
+        "trefferquote": {"$ref": "#/$defs/anteil_oder_null", "description": "Anteil der Trades mit Rendite über 0; null ohne Trades."},
+        "avg_gewinn": {"$ref": "#/$defs/zahl_oder_null", "description": "Durchschnittliche Rendite der Gewinner."},
+        "avg_verlust": {"$ref": "#/$defs/zahl_oder_null", "description": "Durchschnittliche Rendite der Verlierer (Rendite ≤ 0)."},
+        "rendite": {"type": "number", "minimum": -1, "description": "Gesamtrendite, Gewinne wieder angelegt."},
+        "max_drawdown": {"$ref": "#/$defs/anteil", "description": "Größter Rückgang der Kapitalkurve (nach jedem Trade) von ihrem Höchststand."},
+        "liste": {"type": "array", "items": {"$ref": "#/$defs/trade"}}
+      }
+    },
+
+    "backtest": {
+      "type": "object", "description": "Ampel-Signale grün im Rückblick, mit Gebühren und Slippage. Die vorläufige Kerze ist nie Teil davon.",
+      "required": ["horizont", "von", "bis", "oos", "in_sample", "kaufen_und_halten"], "additionalProperties": false,
+      "properties": {
+        "horizont": {"type": "integer", "minimum": 1, "description": "Haltedauer in Handelstagen (Ampel-Horizont)."},
+        "von": {"oneOf": [{"$ref": "#/$defs/datum"}, {"type": "null"}], "description": "Erster Tag nach der Anlaufzeit; null, wenn die Historie zu kurz ist."},
+        "bis": {"oneOf": [{"$ref": "#/$defs/datum"}, {"type": "null"}], "description": "Letzter endgültiger Tag."},
+        "oos": {"$ref": "#/$defs/strategie", "description": "Walk-forward (out of sample): alle 21 Tage neu geschätzt, nur mit Fällen, deren Ergebnis da feststand."},
+        "in_sample": {"$ref": "#/$defs/strategie", "description": "Rückblick mit Vorwissen: Schätzung über alle Daten. Nur zum Vergleich, zu optimistisch."},
+        "kaufen_und_halten": {
+          "description": "Kaufen am ersten Tag nach der Anlaufzeit und halten bis zum Ende; null, wenn die Historie zu kurz ist.",
+          "oneOf": [{"type": "null"}, {
+            "type": "object", "required": ["einstieg_datum", "ausstieg_datum", "rendite", "max_drawdown"], "additionalProperties": false,
+            "properties": {
+              "einstieg_datum": {"$ref": "#/$defs/datum"}, "ausstieg_datum": {"$ref": "#/$defs/datum"},
+              "rendite": {"type": "number", "minimum": -1}, "max_drawdown": {"$ref": "#/$defs/anteil", "description": "Über die Tagesschlüsse."}
+            }
+          }]
+        }
+      }
+    },
+
+    "welle": {
+      "type": "object", "description": "Aktuelle Wellenzählung.",
+      "required": ["stand", "bedeutung", "danach", "folge", "impuls", "richtung", "punkte", "ungueltig", "projektionen"],
+      "additionalProperties": false,
+      "properties": {
+        "stand": {"$ref": "#/$defs/text_oder_null", "description": "Welche Welle gerade läuft."},
+        "bedeutung": {"$ref": "#/$defs/text_oder_null", "description": "Was das bedeutet."},
+        "danach": {"$ref": "#/$defs/text_oder_null", "description": "Was als Nächstes erwartet wird."},
+        "folge": {"type": "string", "description": "Bisherige Wellen, z. B. 1-2-3?; ein ? markiert vorläufige Punkte."},
+        "impuls": {"type": "string", "description": "Richtung des übergeordneten Impulses (aufwärts/abwärts)."},
+        "richtung": {"enum": ["auf", "ab"]},
+        "punkte": {"type": "array", "items": {
+          "type": "object", "required": ["label", "datum", "preis", "vorlaeufig"], "additionalProperties": false,
+          "properties": {"label": {"type": "string"}, "datum": {"$ref": "#/$defs/zeitpunkt"}, "preis": {"type": "number"}, "vorlaeufig": {"type": "boolean"}}
+        }},
+        "ungueltig": {"$ref": "#/$defs/zahl_oder_null", "description": "Preis, bei dem die Zählung ungültig wird."},
+        "projektionen": {"type": "array", "items": {
+          "type": "object", "required": ["welle", "preis", "kerzen_voraus", "hinweis"], "additionalProperties": false,
+          "properties": {
+            "welle": {"type": "string"}, "preis": {"type": "number"},
+            "kerzen_voraus": {"type": "number", "description": "Geschätzte Kerzen bis dahin."},
+            "hinweis": {"$ref": "#/$defs/text_oder_null"}
+          }
+        }}
+      }
+    },
+
+    "plan": {
+      "type": "object", "description": "Handelsplan aus der Zählung: Kauf- und Zielzonen mit historischen Chancen.",
+      "required": ["stand", "richtung", "zustand", "trendfilter", "boxen", "bestaetigung", "ungueltig", "empfehlung"],
+      "additionalProperties": false,
+      "properties": {
+        "stand": {"$ref": "#/$defs/text_oder_null"},
+        "richtung": {"enum": ["auf", "ab"], "description": "Richtung der nächsten erwarteten Welle."},
+        "zustand": {"$ref": "#/$defs/text_oder_null", "description": "vor, in oder durch die nächste Zone."},
+        "trendfilter": {"$ref": "#/$defs/zahl_oder_null"},
+        "boxen": {"type": "array", "items": {
+          "type": "object", "required": ["welle", "name", "art", "von", "bis", "hinweis", "chancen"], "additionalProperties": false,
+          "properties": {
+            "welle": {"type": "string"}, "name": {"$ref": "#/$defs/text_oder_null"},
+            "art": {"enum": ["buy", "sell", "target"], "description": "buy: Kaufzone; sell: Verkaufszone; target: Zielzone."},
+            "von": {"type": "number"}, "bis": {"type": "number"}, "hinweis": {"$ref": "#/$defs/text_oder_null"},
+            "chancen": {"oneOf": [{"type": "null"}, {
+              "type": "object", "required": ["erreichen", "weiter", "wende", "n", "erreicht", "durchlaufen", "bedingt"], "additionalProperties": false,
+              "description": "Historische Häufigkeiten aus engine.js.",
+              "properties": {
+                "erreichen": {"$ref": "#/$defs/zahl_oder_null", "description": "Chance, die Zone zu erreichen."},
+                "weiter": {"$ref": "#/$defs/zahl_oder_null", "description": "Chance, über die Zone hinauszulaufen."},
+                "wende": {"$ref": "#/$defs/zahl_oder_null", "description": "Chance, in der Zone zu drehen."},
+                "n": {"$ref": "#/$defs/zahl_oder_null", "description": "Zahl der Vergleichsfälle."},
+                "erreicht": {"type": "boolean"}, "durchlaufen": {"type": "boolean"}, "bedingt": {"type": "boolean"}
+              }
+            }]}
+          }
+        }},
+        "bestaetigung": {"oneOf": [{"type": "null"}, {
+          "type": "object", "required": ["preis", "grund"], "additionalProperties": false,
+          "properties": {"preis": {"type": "number"}, "grund": {"$ref": "#/$defs/text_oder_null"}}
+        }]},
+        "ungueltig": {"$ref": "#/$defs/zahl_oder_null"},
+        "empfehlung": {"oneOf": [{"type": "null"}, {
+          "type": "object", "required": ["code", "chance"], "additionalProperties": false,
+          "properties": {"code": {"type": "string"}, "chance": {"$ref": "#/$defs/zahl_oder_null"}}
+        }]}
+      }
+    },
+
+    "elliott": {
+      "type": "object", "description": "Elliott-Zählung, berechnet von engine.js (dieselbe Logik wie in der App).",
+      "required": ["kurs", "gross", "klein", "plan_gross", "plan_klein", "zonen"], "additionalProperties": false,
+      "properties": {
+        "kurs": {"type": "number", "description": "Kurs, mit dem engine.js gerechnet hat."},
+        "gross": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/welle"}], "description": "Große Welle aus Tageskerzen."},
+        "klein": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/welle"}], "description": "Kleine Welle aus Stundenkerzen; null ohne Stundenkerzen."},
+        "plan_gross": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/plan"}]},
+        "plan_klein": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/plan"}]},
+        "zonen": {"type": "array", "maxItems": 5, "description": "Die fünf stärksten Preiszonen (Fibonacci-Cluster, Wendepunkte).", "items": {
+          "type": "object", "required": ["von", "bis", "mitte", "staerke", "punkte", "quellen"], "additionalProperties": false,
+          "properties": {
+            "von": {"type": "number"}, "bis": {"type": "number"}, "mitte": {"type": "number"},
+            "staerke": {"type": "number"}, "punkte": {"type": "number", "description": "Bewertung der Zone."},
+            "quellen": {"type": "array", "items": {"type": "string"}}
+          }
+        }}
+      }
+    }
+  }
+}

@@ -148,11 +148,13 @@ Dashboard (GitHub Pages)  ◄──  liest über die GitHub-API (Token nur auf d
 | `morgen/kern/ampel.py` | Ampel-Regel |
 | `morgen/kern/backtest.py` | Walk-forward, Kosten, Kennzahlen |
 | `morgen/kern/ergebnis.py` | Laufdatei-Teil `kern`, kanonisches JSON, Hashes |
+| `morgen/kerzen_csv.py` | Kerzen als CSV lesen und schreiben, auf Startdatum und höchstens 10 Jahre zuschneiden (Kommandozeile, Cache in 2.1) |
 | `morgen/elliott.py` | Aufruf von `tools/engine_lauf.mjs` |
 | `tools/engine_lauf.mjs` | lädt `engine.js`, für Elliott und Kreuztests |
 | `morgen/daten/` | `twelvedata.py`, `finnhub.py`, `cache.py`, `kalender.py` (Phase 2) |
 | `morgen/ki/` | `schema.py`, `prompt.py`, `claude.py`, `waechter.py` (Phase 2) |
-| `morgen/pipeline.py`, `morgen/speicher.py`, `morgen/sperre.py`, `morgen/bilanz.py`, `morgen/__main__.py` | Phase 2 |
+| `morgen/__main__.py` | Kommandozeile: `kern` ab Phase 1, die Pipeline ab Phase 2 |
+| `morgen/pipeline.py`, `morgen/speicher.py`, `morgen/sperre.py`, `morgen/bilanz.py` | Phase 2 |
 | `schema/lauf.schema.json` | dokumentiertes Schema der Laufdatei (JSON Schema mit deutschen Beschreibungen) |
 | `tests/` | Tests; `tests/hilfen.py` mit `bar()` und der Testreihe `reihe(n, seed)` |
 | `.github/workflows/tests.yml` | Tests bei jedem Push |
@@ -209,6 +211,8 @@ Dashboard (GitHub Pages)  ◄──  liest über die GitHub-API (Token nur auf d
 ```
 
 Das vollständige Schema mit Feldbeschreibungen entsteht in Aufgabe 1.9 als `schema/lauf.schema.json`. Phase 2 ergänzt darin `lauf`, `ki_eingaben` und `ki`.
+
+Umgesetzt in 1.9, über diesen Entwurf hinaus: je Aktie `name` und `hinweise`, `daten.stunden`, `kurs.datum` und `kurs.vorlaeufig`, alle Lockerungsstufen unter `wahrscheinlichkeiten[].stufen`, die Trades unter `backtest.*.liste`. Eine Aktie mit Datenfehler bekommt nur `{name, fehler}`; die anderen werden trotzdem berechnet. Maßgeblich ist das Schema.
 
 ---
 

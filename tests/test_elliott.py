@@ -31,6 +31,11 @@ def test_elliott_ohne_stunden_nur_grosse_welle():
     assert hinweis == "Ohne Stundenkerzen nur die große Welle"
 
 
+def test_elliott_leere_stundenliste_wie_keine():
+    node_pflicht()
+    assert elliott(TAGE, []) == elliott(TAGE, None)
+
+
 def test_elliott_ohne_node(monkeypatch):
     monkeypatch.setenv("PATH", "")
     assert elliott(TAGE, STUNDEN) == (None, "Node.js fehlt, die Elliott-Zählung entfällt")
