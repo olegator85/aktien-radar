@@ -35,6 +35,7 @@ from morgen.ki.bewertung import bewerte
 from morgen.ki.claude_api import SCHLUESSEL_FEHLER, ApiAufruf
 from morgen.ki.claude_code import ABO_FEHLER, ClaudeCodeAufruf
 from morgen.ki.schema import KiFehler
+from morgen.sperre import pruefe_start
 
 SCHEMA_NAME = "wellen-radar/lauf@1"
 AUSLOESER = ("auto", "manuell")
@@ -166,6 +167,7 @@ def starte(ordner: Path, u: Umgebung, ausloeser: str, symbole: list[str], jetzt:
     """Legt `ordner/lauf.json` an; gibt den Ablehnungsgrund zurück, None heißt: Der Lauf darf starten.
 
     Alte Arbeitsdateien im Ordner werden vorher gelöscht, damit kein Schritt Reste eines früheren Laufs liest.
+    Abgelehnt wird nach `sperre.pruefe_start` (heute schon gelaufen, Abklingzeit).
     """
     zeit = _utc_text(jetzt)
     if ausloeser not in AUSLOESER:
@@ -178,10 +180,14 @@ def starte(ordner: Path, u: Umgebung, ausloeser: str, symbole: list[str], jetzt:
     ordner.mkdir(parents=True, exist_ok=True)
     for name in [*_ARBEITSDATEIEN, *(f"{s}_{art}.csv" for s in watchlist for art in ("1d", "1h"))]:
         (ordner / name).unlink(missing_ok=True)
+    gewaehlt = [s for s in watchlist if s in symbole]
+    grund = pruefe_start(ausloeser, gewaehlt, speicher.lies_aktuell(u.daten)[0], jetzt, u.konfig)
+    if grund is not None:
+        return grund  # ohne lauf.json: kein weiterer Schritt arbeitet in diesem Ordner
     kennung = speicher.freie_id(u.daten, f"{jetzt.astimezone(BERLIN):%Y-%m-%d_%H%M}_{ausloeser}")
     _schreibe(ordner, "lauf.json", {
         "id": kennung, "zeit": zeit, "ausloeser": ausloeser, "anfrage": _bereinigt(anfrage),
-        "symbole": [s for s in watchlist if s in symbole], "code": u.code, "status": "laeuft",
+        "symbole": gewaehlt, "code": u.code, "status": "laeuft",
         "schritte": [], "fehler": {}, "hinweise": []})
     return None
 
