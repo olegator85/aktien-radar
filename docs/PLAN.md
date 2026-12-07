@@ -1,6 +1,6 @@
 # Morgenanalyse – Plan
 
-Stand: 07.12.2026 · Status: **Entwurf, wartet auf die Entscheidungen E1–E5 (Abschnitt 2)** · Anforderungen im Wortlaut: Anhang A
+Stand: 07.12.2026 · Status: **E1–E5 entschieden wie empfohlen (07.12.2026)**, Umsetzung von Phase 1 auf dem Zweig `morgenanalyse` · Anforderungen im Wortlaut: Anhang A
 
 > Für die Umsetzung, auch durch einen KI-Agenten: Phasen nacheinander, Aufgaben der Reihe nach, jede Aufgabe testgetrieben (erst der Test, dann der Code) und mit eigenem Commit. Nach jeder Phase prüft der Nutzer das Ergebnis, bevor die nächste beginnt. Schritte als Checkboxen (`- [ ]`).
 
@@ -8,7 +8,7 @@ Stand: 07.12.2026 · Status: **Entwurf, wartet auf die Entscheidungen E1–E5 (A
 
 **Architektur (Empfehlung, siehe E1–E5):** Ein Python-Paket `morgen/` im App-Repo enthält Datenabruf, Rechenkern, KI-Schicht und Pipeline. Eine GitHub Action in einem privaten Daten-Repo startet dieselbe Pipeline nach Zeitplan und per Knopf (`workflow_dispatch`) und legt dort jeden Lauf ab. Das Dashboard ist eine neue Ansicht der bestehenden Web-App und liest die Läufe über die GitHub-API.
 
-**Technik:** Python 3.12. Der Rechenkern nutzt nur die Standardbibliothek, getestet wird mit pytest. Node 20 wird nur für die vorhandene Wellenlogik `engine.js` gebraucht. Für die KI-Schicht läuft Claude Code im Druckmodus (`claude -p`), angemeldet mit deinem Claude-Abo (E5). Die Alternative ist das Anthropic Python SDK (`anthropic`) mit API-Schlüssel. Geprüft wird die Antwort in beiden Fällen mit `pydantic`. Dazu kommen GitHub Actions und die bestehende Web-App (HTML/JS).
+**Technik:** Python 3.12. Der Rechenkern nutzt nur die Standardbibliothek, getestet wird mit pytest. Node 22 wird nur für die vorhandene Wellenlogik `engine.js` gebraucht. Für die KI-Schicht läuft Claude Code im Druckmodus (`claude -p`), angemeldet mit deinem Claude-Abo (E5). Die Alternative ist das Anthropic Python SDK (`anthropic`) mit API-Schlüssel. Geprüft wird die Antwort in beiden Fällen mit `pydantic`. Dazu kommen GitHub Actions und die bestehende Web-App (HTML/JS).
 
 ---
 
@@ -361,7 +361,7 @@ def test_unbekannter_schluessel_ist_fehler(tmp_path): ...  # ValueError nennt de
 - [ ] **Schritt 3: Umsetzen**
   - Kurssprung-Grenze: |Schluss/Vorschluss − 1| > 60 %.
   - Werte in `config/morgen.json` wie in Abschnitt 2.
-  - `tests.yml` startet bei jedem Push `pip install -e .[dev]` und `pytest -q` mit Python 3.12 und Node 20.
+  - `tests.yml` startet bei jedem Push `pip install -e .[dev]` und `pytest -q` mit Python 3.12 und Node 22.
 - [ ] **Schritt 4:** Die Tests laufen grün.
 - [ ] **Schritt 5:** Commit „Morgenanalyse: Paketgerüst, Konfiguration, Kerzen-Prüfung“.
 
