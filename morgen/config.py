@@ -10,6 +10,9 @@ from datetime import date
 from pathlib import Path
 
 
+PREISARTEN = {"eingabe", "ausgabe", "cache_lesen", "cache_schreiben"}
+
+
 @dataclass(frozen=True)
 class Aktie:
     symbol: str
@@ -42,6 +45,7 @@ class KiKonfig:
     modell: str
     effort: str
     prompt_version: int
+    preise_usd_je_mio_token: dict[str, float]  # nur für den API-Weg: eingabe, ausgabe, cache_lesen, cache_schreiben
 
 
 @dataclass(frozen=True)
@@ -147,6 +151,9 @@ def _pruefe_inhalt(k: Konfig) -> None:
         raise ValueError("aufwaermtage und schritt_tage müssen mindestens 1 sein")
     if k.kosten.positionsgroesse_eur <= 0 or k.kosten.gebuehr_eur_je_order < 0 or k.kosten.slippage_je_seite < 0:
         raise ValueError("Kosten: Positionsgröße positiv, Gebühr und Slippage nicht negativ")
+    preise = k.ki.preise_usd_je_mio_token
+    if set(preise) != PREISARTEN or any(p < 0 for p in preise.values()):
+        raise ValueError(f"ki.preise_usd_je_mio_token: genau {sorted(PREISARTEN)} mit Preisen ≥ 0 erwartet")
 
 
 def lade_konfig(pfad: Path) -> Konfig:

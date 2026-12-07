@@ -11,7 +11,7 @@ dependencies = []
 
 [project.optional-dependencies]
 ki = ["anthropic", "pydantic"]
-dev = ["pytest", "jsonschema"]
+dev = ["pytest", "jsonschema", "pydantic", "pyyaml"]
 
 [tool.setuptools.packages.find]
 include = ["morgen*"]

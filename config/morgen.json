@@ -12,5 +12,6 @@
   "kosten": {"gebuehr_eur_je_order": 1.0, "positionsgroesse_eur": 1000, "slippage_je_seite": 0.002},
   "backtest": {"aufwaermtage": 250, "schritt_tage": 21},
   "abklingzeit_min": 10,
-  "ki": {"modell": "opus", "effort": "medium", "prompt_version": 1}
+  "ki": {"modell": "opus", "effort": "medium", "prompt_version": 1,
+         "preise_usd_je_mio_token": {"eingabe": 4.0, "ausgabe": 20.0, "cache_lesen": 0.2, "cache_schreiben": 5.0}}
 }

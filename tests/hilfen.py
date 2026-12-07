@@ -189,3 +189,30 @@ class FalscheKurse:
         if isinstance(self.usd_eur, Exception):
             raise self.usd_eur
         return self.usd_eur, self.fx_datum
+
+
+# ---------- Phase 2: KI ohne Aufruf ----------
+
+def ki_beispiel() -> dict:
+    """Eine gültige KiBewertung ohne Zahlen im Text."""
+    return {"kernaussage": "Der Trend ist gemischt, die Ampel steht auf Gelb.",
+            "ampel_kommentar": "Es gibt keinen klaren Vorsprung nach oben oder unten.",
+            "elliott": "Die Zählung ist unsicher.", "news": [], "termine": [], "risiken": ["Hohe Schwankung"],
+            "ki_sicht": "vorsicht", "begruendung": "Abwarten, bis sich ein Trend zeigt."}
+
+
+class FalscheKi:
+    """Ersatz für einen KI-Aufrufer: liefert immer dieselbe Antwort oder wirft die übergebene Ausnahme."""
+
+    weg, modell = "test", "test-modell"
+
+    def __init__(self, antwort=None):
+        self.antwort = ki_beispiel() if antwort is None else antwort
+        self.aufrufe = 0
+
+    def frage(self, system, eingabe, schema):
+        from morgen.ki.schema import Antwort
+        self.aufrufe += 1
+        if isinstance(self.antwort, Exception):
+            raise self.antwort
+        return Antwort(dict(self.antwort), "test-modell", None)
