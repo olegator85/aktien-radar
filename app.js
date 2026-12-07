@@ -530,7 +530,7 @@ function aiTurnHTML(t,i,run){const meta=t.status==='ok'||t.status==='cut'?`<p cl
  return`<div class="aiturn"><p class="aiq"><b>Frage:</b> ${esc(t.q)}</p><div class="aia" id="aiA${i}"${run?' aria-busy="true"':''}>${t.text?md(t.text):''}</div>${st}${meta}</div>`}
 function renderAI(c,a){const el=$('ai');if(!el||!c)return;const key=LS.get('ckey',''),cv=AI.conv[c.id],b=AI.busy,mine=!!b&&b.id===c.id,live=S.mode==='live',turns=cv&&cv.turns||[];let h='';
  if(!key)h+=`<p class="muted">Claude prüft auf Wunsch die Analyse dieser Aktie und beantwortet deine Fragen dazu, direkt hier in der App. Dafür brauchst du einen eigenen Anthropic-Schlüssel. <a href="#einstellungen">Schlüssel eintragen</a></p>`;
- else if(!live)h+='<p class="muted">Gerade laufen Demo-Daten. Claude würde erfundene Kurse bewerten, deshalb erst unter Einstellungen „Live laden“.</p>';
+ else if(!live)h+='<p class="muted">Gerade laufen Demo-Daten. Claude würde erfundene Kurse bewerten, deshalb erst unter Einstellungen „Live laden“. In der Claude-App sind Abrufe gesperrt, dort geht das nur in der Web-App im Browser.</p>';
  h+=turns.map((t,i)=>aiTurnHTML(t,i,mine&&b.turn===t)).join('');
  if(mine)h+=`<p class="ais"><span role="status" id="aiPh">${b.first?'Claude schreibt':'Claude denkt nach'}</span><span id="aiSec" aria-hidden="true"></span><button class="btn lite" id="aiStop" type="button">Stopp</button></p>`;
  else if(b)h+=`<p class="muted ais">Claude antwortet gerade zu ${esc(cName(b.id))}. Danach geht es hier weiter.</p>`;
