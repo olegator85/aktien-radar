@@ -268,6 +268,29 @@ details{border-top:1px solid var(--rule)}summary{padding:14px 0;font-weight:600;
 .stp{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:14px;color:var(--mute)}.stp .mtr{width:120px}
 .stt{margin-top:8px}.stt td small{font-size:12.5px}.stv{font-size:15px;margin-top:8px}
 .krec{display:block;margin-top:4px;font-size:12.5px;color:var(--mute)}
+/* Claude fragen */
+select,textarea{font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--rule);border-radius:10px;background:var(--sheet);color:var(--ink);width:100%;min-height:44px}
+textarea{resize:vertical;line-height:1.4;display:block}
+select:focus-visible,textarea:focus-visible{outline:3px solid var(--course);outline-offset:2px}
+.aiturn{margin:0 0 16px}
+.aiq{font-size:14px;color:var(--mute);margin-bottom:6px}.aiq b{color:var(--ink);font-weight:600}
+.aia{background:var(--sheet);border:1px solid var(--rule);border-radius:14px;padding:12px 14px;font-size:15.5px;line-height:1.5;overflow-wrap:anywhere}
+:root[data-ui=c] .aia{border-color:transparent;border-radius:20px;box-shadow:0 1px 2px rgb(0 0 0/.05),0 8px 28px light-dark(rgb(16 42 54/.08),rgb(0 0 0/.35))}
+.aia:empty{display:none}
+.aia p+p,.aia p+ul,.aia p+ol,.aia ul+p,.aia ol+p,.aia ul+h3,.aia ol+h3,.aia p+h3{margin-top:10px}
+.aia h3{font-size:15.5px;font-weight:700;margin:0 0 4px}
+.aia ul,.aia ol{margin:6px 0 0;padding-left:20px}.aia li+li{margin-top:4px}
+.aia code{font-size:.92em}
+.aim{font-size:12.5px;color:var(--mute);margin-top:6px}
+.aierr{font-size:14px;color:var(--bear);margin-top:6px}
+.ais{display:flex;align-items:center;gap:4px;flex-wrap:wrap;font-size:14px;color:var(--mute);margin:-6px 0 12px}
+.ais .btn{min-height:36px;padding:6px 12px;margin-left:8px}
+.aipre{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 10px}
+.aipre .btn{min-height:40px;padding:8px 12px;font-size:14.5px;font-weight:600}
+.aif{display:flex;gap:8px;align-items:flex-end}.aif textarea{flex:1 1 auto;min-height:48px}
+.aimeta{margin-top:10px;font-size:13px}
+.lnk{border:0;background:none;color:var(--contour);text-decoration:underline;padding:0;font:inherit;cursor:pointer}
+button:disabled,textarea:disabled{opacity:.55;cursor:default}
 @media (prefers-reduced-motion:no-preference){.view.on{animation:in .18s ease-out}@keyframes in{from{opacity:.4}to{opacity:1}}}
 @media (max-width:420px){.watch button{grid-template-columns:minmax(0,1fr) 84px 78px}.watch svg{width:84px}.calc{grid-template-columns:1fr 1fr}.calc div:last-child{grid-column:1/-1}}
 </style>
@@ -303,6 +326,7 @@ details{border-top:1px solid var(--rule)}summary{padding:14px 0;font-weight:600;
   </div>
   <div class="key" id="legend"></div>
   <div id="plan"></div>
+  <section class="sec" style="margin-top:18px"><h2>Claude fragen<a class="qhelp" href="#wissen/claude" aria-label="Claude fragen erklärt">?</a></h2><div id="ai"></div></section>
   <section class="sec" style="margin-top:18px"><h2>Muster aus der Vergangenheit<a class="qhelp" href="#wissen/muster" aria-label="Muster aus der Vergangenheit erklärt">?</a></h2><div id="muster"></div></section>
 
   <section class="sec"><h2>Letzte Kerzen<a class="qhelp" href="#wissen/kerzenmuster" aria-label="Kerzenmuster erklärt">?</a></h2><div id="kerzen"></div></section>
@@ -356,6 +380,14 @@ details{border-top:1px solid var(--rule)}summary{padding:14px 0;font-weight:600;
     <p class="muted" id="fkeyState" style="margin-top:6px"></p>
     <p style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn" id="fsave">Speichern</button><button class="btn lite" id="fdel">Löschen</button></p>
     <p class="muted" style="margin-top:10px">Für Schlagzeilen und Quartalszahlen-Termine von US-Aktien. Kostenloser Schlüssel: finnhub.io, Konto anlegen, Dashboard.</p>
+  </section>
+  <section class="sec"><h2>Claude (Zweitmeinung)<a class="qhelp" href="#wissen/claude" aria-label="Claude fragen erklärt">?</a></h2>
+    <label for="ckey">Anthropic-API-Schlüssel</label><input id="ckey" type="password" autocomplete="off" spellcheck="false">
+    <p class="muted" id="ckeyState" style="margin-top:6px"></p>
+    <label for="cmodel" style="margin-top:12px">Modell</label><select id="cmodel"><option value="claude-opus-5-5">Opus 5.5: gründlich, ca. 10 Cent</option><option value="claude-sonnet-5-5">Sonnet 5.5: schneller, ca. 5 Cent</option><option value="claude-haiku-5-5">Haiku 5.5: knapper, unter 1 Cent</option></select><p class="muted" style="margin-top:6px">Kosten je erster Frage geschätzt, Nachfragen sind meist günstiger. Opus ist am gründlichsten, Haiku ist schnell, prüft aber oberflächlicher.</p>
+    <p style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn" id="csave">Speichern</button><button class="btn lite" id="cdel">Schlüssel löschen</button></p>
+    <p class="muted" id="ccost" style="margin-top:10px"></p>
+    <p class="muted" style="margin-top:10px">So bekommst du einen Schlüssel: In der Claude Console (platform.claude.com) ein Konto anlegen, unter Billing Guthaben kaufen, zum Beispiel 5 $ ohne automatisches Nachladen, dann unter API Keys einen Schlüssel erstellen. Abgerechnet wird je Frage über dieses Guthaben, nicht über ein Claude-Abo. Max- und Team-Abos enthalten monatliches API-Guthaben, das sich mit der Console verknüpfen lässt. Der Schlüssel bleibt nur auf diesem Gerät und geht nur an Anthropic.</p>
   </section>
 </div></section>
 <!-- ===== Wissen ===== -->
