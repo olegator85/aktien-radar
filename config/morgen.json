@@ -1,0 +1,16 @@
+{
+  "watchlist": [
+    {"symbol": "RKLB", "name": "Rocket Lab", "ab_datum": "2021-08-25"},
+    {"symbol": "QBTS", "name": "D-Wave Quantum", "ab_datum": "2022-08-08"},
+    {"symbol": "IONQ", "name": "IonQ", "ab_datum": "2021-10-01"}
+  ],
+  "historie_jahre_max": 10,
+  "horizonte": [5, 10, 20],
+  "schwellen": {"5": [0.05, 0.05], "10": [0.08, 0.08], "20": [0.12, 0.12]},
+  "min_n": 30,
+  "ampel": {"horizont": 10, "mindestvorsprung": 0.10, "mindest_ueber_basis": 0.05},
+  "kosten": {"gebuehr_eur_je_order": 1.0, "positionsgroesse_eur": 1000, "slippage_je_seite": 0.002},
+  "backtest": {"aufwaermtage": 250, "schritt_tage": 21},
+  "abklingzeit_min": 10,
+  "ki": {"modell": "opus", "effort": "medium", "prompt_version": 1}
+}

@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "wellen-radar-morgen"
+version = "0.1.0"
+description = "Morgenanalyse für das Wellen-Radar: Rechenkern, Pipeline und KI-Einordnung"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+ki = ["anthropic", "pydantic"]
+dev = ["pytest", "jsonschema"]
+
+[tool.setuptools.packages.find]
+include = ["morgen*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
