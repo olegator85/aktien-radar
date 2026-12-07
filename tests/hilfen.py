@@ -6,7 +6,7 @@ import json
 import os
 import shutil
 import subprocess
-from datetime import date, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -216,3 +216,66 @@ class FalscheKi:
         if isinstance(self.antwort, Exception):
             raise self.antwort
         return Antwort(dict(self.antwort), "test-modell", None)
+
+
+# ---------- Phase 2: News ohne Netz ----------
+
+class FalscheNews:
+    """Ersatz für Finnhub ohne Netz: Schlüssel gesetzt, `news` und `termine` je Symbol; `fehler` wird bei jedem Abruf geworfen."""
+
+    key = "falscher-schluessel"
+
+    def __init__(self, news=None, termine=None, fehler=None):
+        self._news, self._termine, self.fehler, self.aufrufe = news or {}, termine or {}, fehler, []
+
+    def news(self, symbol, heute, tage=7, max_anzahl=8):
+        self.aufrufe.append(("news", symbol, heute))
+        if self.fehler is not None:
+            raise self.fehler
+        return [dict(x) for x in self._news.get(symbol, [])][:max_anzahl]
+
+    def termine(self, symbol, heute, tage=90):
+        self.aufrufe.append(("termine", symbol, heute))
+        if self.fehler is not None:
+            raise self.fehler
+        return [dict(x) for x in self._termine.get(symbol, [])]
+
+
+# ---------- Phase 2: Pipeline ----------
+
+SYMBOLE = ["RKLB", "QBTS", "IONQ"]
+#: Montag, 7.12.2026, 06:17:42 in Berlin (00:17 in New York): Markt zu, fertig bis Freitag, 4.12.
+JETZT = datetime(2026, 12, 7, 5, 17, 42, tzinfo=timezone.utc)
+CODE = "0123456789abcdef0123456789abcdef01234567"
+
+
+def bis_zum(bars: list[Bar], letzter_tag: str) -> list[Bar]:
+    """Dieselben Kerzen auf Werktage umdatiert, die letzte am `letzter_tag`."""
+    tage, d = [], date.fromisoformat(letzter_tag)
+    while len(tage) < len(bars):
+        if d.weekday() < 5:
+            tage.append(d.isoformat())
+        d -= timedelta(days=1)
+    return [dataclasses.replace(b, datum=t) for b, t in zip(bars, reversed(tage))]
+
+
+def marktdaten(letzter_tag: str = "2026-12-04", n: int = 500) -> dict[str, list[Bar]]:
+    """Tageskerzen für die drei Aktien der Watchlist, je eine eigene Testreihe."""
+    return {s: bis_zum(reihe(n, i + 1), letzter_tag) for i, s in enumerate(SYMBOLE)}
+
+
+def falsche_kurse(letzter_tag: str = "2026-12-04", **kw) -> FalscheKurse:
+    """FalscheKurse mit Tages- und Stundenkerzen (die letzten 60 Tage) für alle drei Aktien."""
+    tage = marktdaten(letzter_tag)
+    return FalscheKurse(tage, stunden={s: stunden_aus(t[-60:]) for s, t in tage.items()}, **kw)
+
+
+_FALSCHE_KI = object()
+
+
+def falsche_umgebung(daten, kurse, ki=_FALSCHE_KI, news=None, code=CODE):
+    """Umgebung der Pipeline ohne Netz: Konfiguration und Kalender aus dem Repo, sonst Ersatzteile."""
+    from morgen.daten.kalender import lade_kalender
+    from morgen.pipeline import Umgebung
+    return Umgebung(Path(daten), KONFIG, lade_kalender(), kurse, FalscheNews() if news is None else news,
+                    FalscheKi() if ki is _FALSCHE_KI else ki, code)

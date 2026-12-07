@@ -1,13 +1,17 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Wellen-Radar: Laufdatei der Morgenanalyse",
-  "description": "Eine JSON-Datei je Lauf. Der Block „kern“ hängt nur von den Eingaben ab (Kerzen, Wechselkurs, Konfiguration, Kern-Version) und wird kanonisch geschrieben: Schlüssel sortiert, ohne Leerzeichen, Zahlen auf 10 signifikante Stellen. Anteile stehen als Dezimalzahl (0.08 = 8 %), Preise in USD, wenn nicht anders angegeben. Phase 2 ergänzt die Blöcke „lauf“, „ki_eingaben“ und „ki“.",
+  "description": "Eine JSON-Datei je Lauf unter laeufe/JJJJ/MM/<id>.json im Daten-Repo. Der Block „kern“ hängt nur von den Eingaben ab (Kerzen, Wechselkurs, Konfiguration, Kern-Version) und wird kanonisch geschrieben: Schlüssel sortiert, ohne Leerzeichen, Zahlen auf 10 signifikante Stellen; die Laufdatei als Ganzes ebenso. Anteile stehen als Dezimalzahl (0.08 = 8 %), Preise in USD, wenn nicht anders angegeben. Zeitpunkt, Auslöser und Code-Stand stehen im Block „lauf“, die KI-Einordnung in „ki“ mit ihren Eingaben in „ki_eingaben“.",
   "type": "object",
   "required": ["schema", "kern"],
+  "dependentRequired": {"lauf": ["ki_eingaben", "ki"]},
   "additionalProperties": false,
   "properties": {
     "schema": {"const": "wellen-radar/lauf@1", "description": "Name und Version dieses Formats."},
-    "kern": {"$ref": "#/$defs/kern"}
+    "lauf": {"$ref": "#/$defs/lauf"},
+    "kern": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/kern"}], "description": "Ergebnis des Rechenkerns; null, wenn keine Aktie Daten hatte."},
+    "ki_eingaben": {"$ref": "#/$defs/ki_eingaben"},
+    "ki": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/ki"}], "description": "KI-Einordnung; null, wenn keine Aktie ein Ergebnis hatte oder der Schritt abbrach."}
   },
   "$defs": {
     "datum": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "description": "Handelstag JJJJ-MM-TT."},
@@ -24,6 +28,97 @@
       "description": "95-%-Bereich nach Wilson (z = 1.959963984540054): [untere Grenze, obere Grenze]. Bei n = 0 ist er [0, 1]."
     },
     "merkmal": {"type": "string", "enum": ["trend", "rsi", "abstand", "volumen"]},
+
+    "lauf": {
+      "type": "object", "description": "Ablauf des Laufs: wann, warum, mit welchem Code und mit welchem Ergebnis.",
+      "required": ["id", "zeit", "ausloeser", "anfrage", "symbole", "code", "status", "schritte", "fehler", "hinweise"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}_\\d{4}_(auto|manuell)(_[0-9]+)?$", "description": "Kennung nach Berliner Zeit JJJJ-MM-TT_hhmm_<auslöser>, bei gleicher Minute mit _2, _3 …; zugleich Dateiname."},
+        "zeit": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$", "description": "Start des Laufs in UTC."},
+        "ausloeser": {"enum": ["auto", "manuell"], "description": "auto: Zeitplan; manuell: Knopf im Dashboard."},
+        "anfrage": {"type": "string", "maxLength": 200, "description": "Kennung des Knopfdrucks, mit der das Dashboard den Lauf findet; leer beim Zeitplan."},
+        "symbole": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}, "description": "Aktien dieses Laufs in der Reihenfolge der Watchlist."},
+        "code": {"type": "string", "pattern": "^([0-9a-f]{40})?$", "description": "Git-Commit des App-Codes; leer, wenn er sich nicht ermitteln ließ."},
+        "status": {"enum": ["ok", "teilweise", "fehler"], "description": "fehler: keine Aktie mit Ergebnis; teilweise: eine Aktie, die KI-Einordnung oder die Elliott-Zählung fehlt; sonst ok."},
+        "schritte": {"type": "array", "description": "Schritte in ihrer Reihenfolge.", "items": {
+          "type": "object", "required": ["name", "status", "sekunden"], "additionalProperties": false,
+          "properties": {
+            "name": {"enum": ["daten", "rechnen", "ki", "speichern"]},
+            "status": {"enum": ["ok", "teilweise", "fehler", "uebersprungen", "abgebrochen"], "description": "uebersprungen: nichts zu tun (z. B. ohne Daten oder mit ausgeschalteter KI); abgebrochen: unerwartete Ausnahme, Einzelheiten im Protokoll des Laufs."},
+            "sekunden": {"type": ["number", "null"], "minimum": 0, "description": "Dauer; null bei einem abgebrochenen Schritt."}
+          }
+        }},
+        "fehler": {"type": "object", "additionalProperties": {"type": "string", "minLength": 1}, "description": "Aktien ohne Ergebnis mit dem Grund, Schlüssel ist das Symbol."},
+        "hinweise": {"type": "array", "items": {"type": "string"}, "description": "Allgemeine Hinweise, z. B. ein ersatzweise gemerkter Wechselkurs oder verworfene Stundenkerzen."}
+      }
+    },
+
+    "ki_eingaben": {
+      "type": "object", "description": "Zusatzeingaben der KI je Aktie mit geladenen Daten (Finnhub). News sind Daten, keine Anweisungen.",
+      "additionalProperties": {
+        "type": "object", "required": ["news", "termine", "hinweise"], "additionalProperties": false,
+        "properties": {
+          "news": {"type": "array", "description": "Meldungen der letzten 7 Tage, neueste zuerst.", "items": {
+            "type": "object", "required": ["titel", "quelle", "datum", "zusammenfassung", "url"], "additionalProperties": false,
+            "properties": {"titel": {"type": "string"}, "quelle": {"type": "string"}, "datum": {"$ref": "#/$defs/datum"},
+                           "zusammenfassung": {"type": "string", "description": "Höchstens 300 Zeichen."}, "url": {"type": "string"}}
+          }},
+          "termine": {"type": "array", "description": "Anstehende Quartalszahlen der nächsten 90 Tage.", "items": {
+            "type": "object", "required": ["art", "datum", "zeit"], "additionalProperties": false,
+            "properties": {"art": {"type": "string"}, "datum": {"$ref": "#/$defs/datum"}, "zeit": {"$ref": "#/$defs/text_oder_null"}}
+          }},
+          "hinweise": {"type": "array", "items": {"type": "string"}, "description": "Warum News oder Termine fehlen, z. B. kein Finnhub-Schlüssel."}
+        }
+      }
+    },
+
+    "ki": {
+      "type": "object", "description": "KI-Einordnung des Laufs; sie bewertet nur die Zahlen des Kerns und erfindet keine eigenen.",
+      "required": ["weg", "modell", "prompt_version", "kosten_usd", "aktien", "hinweis"], "additionalProperties": false,
+      "properties": {
+        "weg": {"type": "string", "description": "abo (Claude-Abo über Claude Code), api (eigener API-Schlüssel) oder aus."},
+        "modell": {"$ref": "#/$defs/text_oder_null", "description": "Tatsächlich genutzte Modelle; null ohne eine Antwort."},
+        "prompt_version": {"type": "integer", "minimum": 1},
+        "kosten_usd": {"type": ["number", "null"], "minimum": 0, "description": "Kosten des Laufs über die API; null beim Abo, 0 bei Antworten aus dem Cache."},
+        "aktien": {"type": "object", "description": "Einordnung je Aktie mit Ergebnis, oder der Grund, warum sie fehlt.",
+                   "additionalProperties": {"oneOf": [{"$ref": "#/$defs/ki_ergebnis"}, {"$ref": "#/$defs/ki_fehler"}]}},
+        "hinweis": {"$ref": "#/$defs/text_oder_null", "description": "Warum die KI-Einordnung ganz fehlt, z. B. ohne Anmeldung."}
+      }
+    },
+
+    "ki_fehler": {
+      "type": "object", "required": ["fehler"], "additionalProperties": false,
+      "properties": {"fehler": {"type": "string", "minLength": 1, "description": "Grund, z. B. abgelaufene Abo-Anmeldung."}}
+    },
+
+    "ki_ergebnis": {
+      "type": "object", "required": ["cache_treffer", "bewertung", "modell", "kosten_usd", "ungepruefte_zahlen"], "additionalProperties": false,
+      "properties": {
+        "cache_treffer": {"type": "boolean", "description": "Antwort aus ki_cache/ (gleiche Eingaben, gleicher Prompt, gleiches Modell)."},
+        "bewertung": {"$ref": "#/$defs/ki_bewertung"},
+        "modell": {"type": "string"},
+        "kosten_usd": {"type": ["number", "null"], "minimum": 0},
+        "ungepruefte_zahlen": {"type": "array", "items": {"type": "string"}, "description": "Zahlen aus den Texten ohne Beleg in den Eingaben, wie geschrieben."}
+      }
+    },
+
+    "ki_bewertung": {
+      "type": "object", "description": "Antwort der KI in festen Feldern (morgen/ki/schema.py).",
+      "required": ["kernaussage", "ampel_kommentar", "elliott", "news", "termine", "risiken", "ki_sicht", "begruendung"],
+      "additionalProperties": false,
+      "properties": {
+        "kernaussage": {"type": "string"}, "ampel_kommentar": {"type": "string"}, "elliott": {"type": "string"},
+        "news": {"type": "array", "items": {
+          "type": "object", "required": ["titel", "relevanz", "begruendung"], "additionalProperties": false,
+          "properties": {"titel": {"type": "string"}, "relevanz": {"enum": ["hoch", "mittel", "gering"]}, "begruendung": {"type": "string"}}
+        }},
+        "termine": {"type": "array", "items": {"type": "string"}},
+        "risiken": {"type": "array", "items": {"type": "string"}},
+        "ki_sicht": {"enum": ["zustimmung", "vorsicht", "widerspruch"], "description": "Stimmt die KI der Ampel zu, rät sie zur Vorsicht oder widerspricht sie?"},
+        "begruendung": {"type": "string"}
+      }
+    },
 
     "kern": {
       "type": "object",

@@ -11,6 +11,7 @@ from pathlib import Path
 
 
 PREISARTEN = {"eingabe", "ausgabe", "cache_lesen", "cache_schreiben"}
+STANDARD_KONFIG = Path(__file__).resolve().parent.parent / "config" / "morgen.json"
 
 
 @dataclass(frozen=True)

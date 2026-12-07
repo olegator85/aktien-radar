@@ -6,12 +6,13 @@ import json
 from morgen.ki.schema import Antwort, KiFehler
 
 MAX_TOKENS = 16000  #: Platz für Denken und Antwort; darunter braucht die API kein Streaming
+SCHLUESSEL_FEHLER = "API-Schlüssel ungültig"
 
 
 def _fehlertext(fehler: Exception) -> str:
     status = getattr(fehler, "status_code", None)
     if status == 401 or type(fehler).__name__ == "AuthenticationError":
-        return "API-Schlüssel ungültig"
+        return SCHLUESSEL_FEHLER
     return f"Anthropic-API: {type(fehler).__name__}" + (f" (HTTP {status})" if status else "")
 
 
