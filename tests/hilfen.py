@@ -81,15 +81,33 @@ def signale_an(n: int, *tage: int) -> list[str | None]:
     return s
 
 
+def node_pflicht() -> None:
+    """Ohne Node wird der Test lokal übersprungen; in CI (Umgebungsvariable CI) ist Node Pflicht."""
+    if shutil.which("node") is None:
+        if os.environ.get("CI"):
+            pytest.fail("Node fehlt, in CI sind diese Tests Pflicht")
+        pytest.skip("Node fehlt")
+
+
+def stunden_aus(tage: list[Bar]) -> list[Bar]:
+    """Sieben Stundenkerzen je Tageskerze (14:30–20:30 UTC), gleichmäßig von Eröffnung zu Schluss."""
+    aus = []
+    for b in tage:
+        punkte = [b.o + (b.c - b.o) * k / 7 for k in range(8)]
+        for k in range(7):
+            o, c = punkte[k], punkte[k + 1]
+            h = b.h if k == 2 else max(o, c)
+            l = b.l if k == 4 else min(o, c)
+            aus.append(Bar(f"{b.datum}T{14 + k}:30:00Z", o, h, l, c, b.v / 7))
+    return aus
+
+
 def engine(aufgabe: str, **daten) -> dict:
     """Ruft tools/engine_lauf.mjs auf (engine.js über Node).
 
     Ohne Node wird der Test lokal übersprungen; in CI (Umgebungsvariable CI) ist Node Pflicht.
     """
-    if shutil.which("node") is None:
-        if os.environ.get("CI"):
-            pytest.fail("Node fehlt, in CI sind die Kreuztests Pflicht")
-        pytest.skip("Node fehlt")
+    node_pflicht()
     eingabe = json.dumps({"aufgabe": aufgabe, **daten}, default=dataclasses.asdict)
     lauf = subprocess.run(["node", str(WURZEL / "tools" / "engine_lauf.mjs")], input=eingabe,
                           capture_output=True, text=True, timeout=120)
