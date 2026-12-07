@@ -4,6 +4,7 @@
 - `aktuell.json` zeigt je Aktie auf ihren letzten erfolgreichen Lauf. Ein Fehlversuch ändert diesen Stand nie,
   er steht daneben als `letzter_versuch`, bis die Aktie wieder ein Ergebnis hat.
 - `historie/empfehlungen.jsonl` bekommt je Aktie mit Ergebnis eine Zeile, Aktien ohne Ergebnis keine.
+- `bilanz.json` wird nach jedem Lauf aus der Historie und dem Kurs-Cache neu berechnet.
 """
 from __future__ import annotations
 
@@ -12,8 +13,11 @@ import os
 import re
 from pathlib import Path
 
+from morgen.bilanz import bilanz
 from morgen.config import Konfig
+from morgen.daten.cache import cache_pfad
 from morgen.kern.ergebnis import kanonisch
+from morgen.kerzen_csv import lies_csv
 
 AKTUELL_SCHEMA = "wellen-radar/aktuell@1"
 HISTORIE = Path("historie") / "empfehlungen.jsonl"
@@ -103,8 +107,43 @@ def neuer_stand(aktuell: dict, datei: dict, je_aktie: dict[str, dict], watchlist
     return stand
 
 
+def lies_historie(daten: Path) -> list[dict]:
+    """Alle Empfehlungen aus historie/empfehlungen.jsonl; unlesbare Zeilen fallen weg."""
+    pfad = Path(daten) / HISTORIE
+    if not pfad.exists():
+        return []
+    zeilen = []
+    for zeile in pfad.read_text(encoding="utf-8").splitlines():
+        try:
+            e = json.loads(zeile)
+        except ValueError:
+            continue
+        if isinstance(e, dict):
+            zeilen.append(e)
+    return zeilen
+
+
+def _kurse_aus_cache(daten: Path, symbole: set[str]) -> dict:
+    kurse = {}
+    for symbol in sorted(s for s in symbole if isinstance(s, str)):
+        pfad = cache_pfad(Path(daten) / "cache", symbol)
+        try:
+            kurse[symbol] = lies_csv(pfad) if pfad.exists() else []
+        except (OSError, ValueError):
+            kurse[symbol] = []
+    return kurse
+
+
+def schreibe_bilanz(daten: Path, k: Konfig) -> None:
+    historie = lies_historie(daten)
+    b = bilanz(historie, _kurse_aus_cache(daten, {e.get("symbol") for e in historie}), k)
+    schreibe_atomar(Path(daten) / "bilanz.json",
+                    (json.dumps(json.loads(kanonisch(b)), ensure_ascii=False, indent=1, sort_keys=True) + "\n")
+                    .encode("utf-8"))
+
+
 def lege_ab(daten: Path, datei: dict, aktuell: dict, k: Konfig) -> None:
-    """Laufdatei, Historie, dann aktuell.json: aktuell.json zeigt so nie auf eine Datei, die es noch nicht gibt."""
+    """Laufdatei, Historie, Bilanz, dann aktuell.json: aktuell.json zeigt so nie auf eine Datei, die es noch nicht gibt."""
     daten = Path(daten)
     lauf = datei["lauf"]
     schreibe_atomar(daten / laufdatei_relativ(lauf["id"]), kanonisch(datei) + b"\n")
@@ -115,6 +154,7 @@ def lege_ab(daten: Path, datei: dict, aktuell: dict, k: Konfig) -> None:
             for symbol, e in je_aktie.items():
                 f.write(kanonisch({"lauf": lauf["id"], "zeit": lauf["zeit"], "ausloeser": lauf["ausloeser"],
                                    "symbol": symbol, **e}) + b"\n")
+    schreibe_bilanz(daten, k)
     stand = neuer_stand(aktuell, datei, je_aktie, [a.symbol for a in k.watchlist])
     schreibe_atomar(daten / "aktuell.json",
                     (json.dumps(stand, ensure_ascii=False, indent=1, sort_keys=True) + "\n").encode("utf-8"))
