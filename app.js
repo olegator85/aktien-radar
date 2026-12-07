@@ -19,7 +19,7 @@ const saveCfg=()=>LS.set('cfg',cfg);saveCfg();
 const DEMO_FX={USD:0.86,CAD:0.62,EUR:1};
 const OV_DEF={box:true,kz:true,zones:false,maj:true,min:true,prj:false,scen:false,alt:false,ma:false,fib:false,vol:true};
 if(LS.get('ovv',0)<2){LS.del('ov');LS.set('ovv',2)}
-const S={err:{},sel:LS.get('sel',cfg[0].id),tf:LS.get('tf','1h'),ov:{...OV_DEF,...LS.get('ov',{})},data:{},fx:{...DEMO_FX},mode:'demo',stamp:null,news:{},earn:LS.get('earn',{}),calc:{}};
+const S={err:{},sel:LS.get('sel',cfg[0].id),tf:LS.get('tf','1h'),ov:{...OV_DEF,...LS.get('ov',{})},data:{},fx:{...DEMO_FX},mode:'demo',stamp:null,news:{},earn:LS.get('earn',{}),calc:{},mk:{},st:null,stErr:null};
 const A={};window.__wr={S,A};
 
 /* ---------- Format ---------- */
@@ -28,10 +28,16 @@ const CUR={USD:'$',EUR:'€',CAD:'C$'};
 const nf=(p,ccy)=>p==null||!isFinite(p)?'–':p.toLocaleString('de-DE',{minimumFractionDigits:dec(Math.abs(p)),maximumFractionDigits:dec(Math.abs(p))})+(ccy?' '+(CUR[ccy]||ccy):'');
 const pct=(f,sign=true)=>(sign&&f>0?'+':'')+(f*100).toLocaleString('de-DE',{minimumFractionDigits:1,maximumFractionDigits:1})+' %';
 const dateDE=t=>new Date(t*1000).toLocaleDateString('de-DE',{day:'numeric',month:'short'});
+const dateY=t=>new Date(t*1000).toLocaleDateString('de-DE',{day:'numeric',month:'short',year:'numeric'});
 const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const cName=id=>(cfg.find(c=>c.id===id)||{}).name||id;
 const fxOf=c=>(S.fx[c.ccy]||1)*(+c.fac||1);
 const zr=(z,ccy)=>nf(z.lo,ccy)+' bis '+nf(z.hi,ccy);
+// Wahrscheinlichkeiten auf 5er-Schritte gerundet: genauer sind sie nicht (Prüfung im Rückblick: ±10 Punkte)
+const P0=p=>p==null||!isFinite(p)?'–':p<0.095?'unter 10\u00a0%':p>0.905?'über 90\u00a0%':Math.round(p*20)*5+'\u00a0%';
+const P1=p=>p==null||!isFinite(p)?'–':p<0.095?'<10\u00a0%':p>0.905?'>90\u00a0%':Math.round(p*20)*5+'\u00a0%';
+const meter=(p,cls)=>`<span class="mtr ${cls}" aria-hidden="true"><i style="width:${Math.round(Math.max(0.02,Math.min(1,p))*100)}%"></i></span>`;
+const hp=x=>Math.round(x*100).toLocaleString('de-DE')+'\u00a0%';
 
 /* ---------- Demo-Daten ---------- */
 function rng(seed){let s=seed>>>0;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}}
@@ -41,7 +47,12 @@ function makeDemo(def,k){const r=rng(17+k*101),D=300,bpd=7,days=tradingDays(D),w
  for(let i=0;i<N;i++){const f=i/(N-1);let j=0;while(j<xs.length-2&&f>xs[j+1])j++;const u=(f-xs[j])/(xs[j+1]-xs[j]),lg=Math.log(wp[j])*(1-u)+Math.log(wp[j+1])*u;
   ou=ou*0.985+gauss(r)*0.011;const c=base*Math.exp(lg+ou),o=prev??c,day=days[Math.floor(i/bpd)],t=day+(def.demo.open+(i%bpd))*3600+(def.demo.open===14?1800:0);
   h.push({t,o,h:Math.max(o,c)*(1+Math.abs(gauss(r))*0.005),l:Math.min(o,c)*(1-Math.abs(gauss(r))*0.005),c,v:Math.round(2e5*(1+Math.abs(gauss(r))+Math.abs(c-o)/c*80))});prev=c}
- const adj=def.demo.last/last(h).c;h.forEach(x=>{x.o*=adj;x.h*=adj;x.l*=adj;x.c*=adj});return{h:h.slice(-1000),d:WR.toDaily(h)}}
+ const adj=def.demo.last/last(h).c;h.forEach(x=>{x.o*=adj;x.h*=adj;x.l*=adj;x.c*=adj});const d=WR.toDaily(h);return{h:h.slice(-1000),d:demoPast(d,r).concat(d),hx:h}}
+// Ältere Tageskerzen für die Demo (erfunden): Zufallspfad mit wechselnden Trendphasen, endet am Eröffnungskurs der ersten Demo-Kerze
+function demoPast(d,r){const N=900,lr=d.slice(1).map((x,i)=>Math.log(x.c/d[i].c)),sd=Math.sqrt(lr.reduce((a,x)=>a+x*x,0)/Math.max(1,lr.length))||0.03,L=[0];let mu=0,left=0;
+ for(let i=0;i<N;i++){if(left--<=0){mu=(r()-0.5)*sd*0.5;left=40+Math.floor(r()*90)}L.push(L[i]+mu+gauss(r)*sd)}
+ const sh=Math.log(d[0].o)-L[N],ts=[];let t=d[0].t;while(ts.length<N){t-=DAY;const w=new Date(t*1000).getUTCDay();if(w&&w<6)ts.unshift(t)}
+ return ts.map((t,i)=>{const o=Math.exp(L[i]+sh),c=Math.exp(L[i+1]+sh),e=sd*0.6;return{t,o,h:Math.max(o,c)*(1+Math.abs(gauss(r))*e),l:Math.min(o,c)*(1-Math.abs(gauss(r))*e),c,v:Math.round((d[0].v||1e5)*(0.6+r()))}})}
 const GEN={demo:{last:50,wp:[1,1.4,1.15,1.9,1.6,2.1,1.75,1.9,1.8],open:14}};
 function demoOf(c,k){const d=DEF.find(x=>x.id===c.id);let h=0;for(const ch of c.sym)h=(h*31+ch.charCodeAt(0))>>>0;return makeDemo(d||GEN,d?DEF.indexOf(d):h%997+11)}
 function loadDemo(){S.mode='demo';S.err={};S.fx={...DEMO_FX};S.data={};cfg.forEach((c,k)=>S.data[c.id]=demoOf(c,k));S.stamp=new Date();analyzeAll();render()}
@@ -55,19 +66,22 @@ async function td(path,params,key,say){await throttle(say);const u=new URL('http
  const j=await (await fetch(u)).json();if(j.status==='error'||j.code)throw new Error(j.message||('Fehler '+j.code));return j}
 const parseT=s=>{const[d,t='00:00:00']=s.split(' '),[y,m,dd]=d.split('-').map(Number),[H,M]=t.split(':').map(Number);return Date.UTC(y,m-1,dd,H,M)/1000};
 const toBars=j=>(j.values||[]).map(v=>({t:parseT(v.datetime),o:+v.open,h:+v.high,l:+v.low,c:+v.close,v:+v.volume||0})).sort((a,b)=>a.t-b.t);
+// Tageskerzen kompakt speichern: [t,o,h,l,c,v] mit 6 gültigen Stellen. Passt der Speicher nicht, zuerst die ältesten Jahre kürzen.
+const r6=x=>+(+x).toPrecision(6),pack=b=>b.map(x=>[x.t,r6(x.o),r6(x.h),r6(x.l),r6(x.c),Math.round(x.v||0)]),unpack=a=>(a||[]).map(x=>Array.isArray(x)?{t:x[0],o:x[1],h:x[2],l:x[3],c:x[4],v:x[5]}:{...x});
+function saveDaily(cache){for(let n=3000;n>=400;n-=650){try{localStorage.setItem('wr_daily',JSON.stringify(cache));return}catch(e){for(const k in cache)if(cache[k]&&Array.isArray(cache[k].d)&&cache[k].d.length>n)cache[k].d=cache[k].d.slice(-n)}}}
 let busy=false;
 async function loadLive(only){const typed=$('key').value.trim();if(typed)LS.set('key',typed);keyUI();const key=LS.get('key','');if(!key){setStat('Für echte Kurse zuerst den Twelve-Data-Schlüssel in den Einstellungen speichern.');return}
  if(busy)return;busy=true;const list=Array.isArray(only)?only:cfg,cache=LS.get('daily',{}),today=new Date().toDateString(),got={};let net=false;
  try{for(const[i,c]of list.entries()){setStat(`Lade ${c.name} (${i+1} von ${list.length})`);
    try{const h=toBars(await td('time_series',{symbol:c.sym,exchange:c.ex,interval:'1h',outputsize:1000,timezone:'UTC',order:'ASC'},key));
     if(h.length<60)throw new Error('zu wenige Stundenkerzen ('+h.length+')');
-    const ck=cache[c.id];if(!(ck&&ck.day===today&&ck.sym===c.sym&&ck.ex===c.ex)){cache[c.id]={day:today,sym:c.sym,ex:c.ex,d:toBars(await td('time_series',{symbol:c.sym,exchange:c.ex,interval:'1day',outputsize:400,timezone:'UTC',order:'ASC'},key))};LS.set('daily',cache)}
-    const d=cache[c.id].d.slice(),t0=WR.toDaily(h).pop();
+    const ck=cache[c.id];if(!(ck&&ck.v===2&&ck.day===today&&ck.sym===c.sym&&ck.ex===c.ex)){cache[c.id]={v:2,day:today,sym:c.sym,ex:c.ex,d:pack(toBars(await td('time_series',{symbol:c.sym,exchange:c.ex,interval:'1day',outputsize:3000,timezone:'UTC',order:'ASC'},key)))};saveDaily(cache)}
+    const d=unpack(cache[c.id].d),t0=WR.toDaily(h).pop();
     if(t0&&d.length&&last(d).t===t0.t)d[d.length-1]={...last(d),h:Math.max(last(d).h,t0.h),l:Math.min(last(d).l,t0.l),c:t0.c,v:Math.max(last(d).v||0,t0.v)};else if(t0)d.push(t0);
     got[c.id]={h,d};delete S.err[c.id]}
    catch(e){if(e instanceof TypeError)net=true;S.err[c.id]=e.message;if(net)break}}
   const need=[...new Set(cfg.map(c=>c.ccy).filter(x=>x&&x!=='EUR'))].filter(x=>!(cache.fx&&cache.fx[x]&&cache.fxDay===today));
-  if(!net&&Object.keys(got).length&&need.length){cache.fx=cache.fx||{};for(const x of need){try{cache.fx[x]=+(await td('exchange_rate',{symbol:x+'/EUR'},key)).rate}catch(e){}}cache.fxDay=today;LS.set('daily',cache)}
+  if(!net&&Object.keys(got).length&&need.length){cache.fx=cache.fx||{};for(const x of need){try{cache.fx[x]=+(await td('exchange_rate',{symbol:x+'/EUR'},key)).rate}catch(e){}}cache.fxDay=today;saveDaily(cache)}
   if(Object.keys(got).length){if(S.mode!=='live'||!Array.isArray(only))S.data={};Object.assign(S.data,got);S.mode='live';S.stamp=new Date();LS.set('auto',true)}
   S.fx={...DEMO_FX,...(cache.fx||{}),EUR:1}}
  finally{busy=false}
@@ -89,7 +103,7 @@ async function loadNews(c){if(!LS.get('fkey',''))return;const day=new Date().toD
 const earnDays=id=>{const e=S.earn[id];if(!e||!e.date)return null;const d=new Date(e.date+'T12:00:00');return Math.round((d-new Date())/864e5)};
 
 /* ---------- Analyse ---------- */
-function analyzeAll(){for(const k in A)delete A[k];cfg.forEach(c=>{const D=S.data[c.id];if(!D)return;try{A[c.id]=WR.analyze(D)}catch(e){S.err[c.id]='Analyse nicht möglich: '+e.message}})}
+function analyzeAll(){for(const k in A)delete A[k];cfg.forEach(c=>{const D=S.data[c.id];if(!D)return;try{const a=WR.analyze(D);WR.history(a,D);A[c.id]=a}catch(e){S.err[c.id]='Analyse nicht möglich: '+e.message}})}
 function notesFor(id){const a=A[id];if(!a)return[];const n=a.alerts.slice(),ed=earnDays(id);
  if(ed!=null&&ed>=0&&ed<=10)n.unshift({lvl:ed<=7?3:2,key:'earn',title:ed===0?'Quartalszahlen heute':`Quartalszahlen in ${ed} Tag${ed===1?'':'en'}`,text:'Rund um die Zahlen verlieren Wellen- und Fibonacci-Marken oft ihre Wirkung. Positionen kleiner halten oder abwarten.'});
  return n.sort((x,y)=>y.lvl-x.lvl)}
@@ -129,15 +143,49 @@ function planText(pl,c,px){const f=p=>nf(p,c.ccy),b=pl.boxes[0],n=pl.boxes[1],o=
   if(pl.conf)o.push(['Wenn',`Ein ${b.up?'neues Hoch über':'neues Tief unter'} ${f(pl.conf.p)} bestätigt, dass die Welle weiterläuft.`])}
  if(n)o.push(['Danach',n.corr?`Korrektur Welle ${n.lbl} in die ${n.name} ${br(n,c.ccy)}.`:`Welle ${n.lbl} Richtung Zielbox ${br(n,c.ccy)}.`]);
  o.push(['Ungültig',`${pl.inv<px?'Unter':'Über'} ${f(pl.inv)} stimmt die Zählung nicht mehr.`]);return o}
+// Chance je Box aus vergangenen Schwüngen: laufende Box (erreicht / dreht hier) und Box der nächsten Welle (falls die laufende wie erwartet endet)
+function oddsLine(b,i){const o=b.odds;if(!o)return null;
+ if(i>0)return{p:o.reach,t:`${P0(o.reach)} Chance, falls die laufende Welle wie erwartet endet`};
+ if(o.passed)return{p:null,t:'Kurs ist durch die Box gelaufen'};
+ if(o.reached)return{p:1-o.beyond,t:`${P0(1-o.beyond)} Chance, dass ${b.corr?'der Kurs hier dreht':'die Welle hier endet'}`};
+ return{p:o.reach,t:`${P0(o.reach)} Chance, dass der Kurs sie erreicht`}}
+function oddsShort(b,i){const o=b&&b.odds;if(!o)return'';if(i>0)return P1(o.reach);if(o.passed)return'durch';return o.reached?(b.corr?'Wende ':'Ende ')+P1(1-o.beyond):P1(o.reach)}
+// Empfehlung aus Wahrscheinlichkeit und Lage der laufenden Box (Codes aus WR.advice)
+function recOf(pl,c){const ad=WR.advice(pl);if(!ad)return null;const b=pl.boxes[0],f=p=>nf(p,c.ccy),P=P0(ad.p),edge=f(b.up?b.lo:b.hi),cf=pl.conf?f(pl.conf.p):null,inv=f(pl.inv),back=b.odds&&b.odds.passed&&pl.state==='in';
+ const K=b.name==='Kaufzone',V=b.name==='Verkaufszone',cfK=cf?` Erst ein Anstieg über ${cf} zeigt, dass die Korrektur vorbei ist.`:'',cfV=cf?` Ein Rutsch unter ${cf} bestätigt die Wende.`:'';let h,t,tone;
+ if(K)[h,t,tone]={wait:['Warten',`Ähnliche Rücksetzer liefen in ${P} der Fälle bis in die Kaufzone. Alarm bei ${edge} setzen und vorher nicht kaufen.`,'w'],
+  alarm:['Alarm setzen',`Die Kaufzone wird in ${P} der ähnlichen Fälle erreicht. Alarm bei ${edge} setzen, kaufen erst, wenn sie hält.`,'w'],
+  far:['Kaufzone eher außer Reichweite',`Nur ${P} der ähnlichen Rücksetzer liefen bis in die Kaufzone. Nicht fest auf sie warten.${cfK}`,'n'],
+  active:['Kaufzone erreicht',`In ${P} der ähnlichen Fälle drehte der Kurs in der Zone. Kaufen erst mit Bestätigung${cf?' über '+cf:''}, unter ${inv} ist der Plan falsch.`,'g'],
+  'thru-risk':['Weiter warten',`Der Kurs ist in der Kaufzone, lief aber in ${P0(1-ad.p)} der ähnlichen Fälle noch hindurch.${cfK}`,'w'],
+  thru:[back?'Kurz durchgelaufen':'Kaufzone durchlaufen',back?`Der Kurs fiel kurz unter die Kaufzone und ist wieder drin. Die Statistik der Zone gilt dann nicht mehr.${cfK}`:`Der Kurs ist unter die Kaufzone gefallen. Abwarten, die Zählung gilt bis ${inv}.`,'x']}[ad.code];
+ else if(V)[h,t,tone]={wait:['Erholung läuft weiter',`Ähnliche Gegenbewegungen liefen in ${P} der Fälle bis in die Verkaufszone. Wer verkaufen will, wartet auf ${edge}.`,'w'],
+  alarm:['Alarm setzen',`Die Verkaufszone wird in ${P} der ähnlichen Fälle erreicht. Alarm bei ${edge} setzen.`,'w'],
+  far:['Verkaufszone eher außer Reichweite',`Nur ${P} der ähnlichen Erholungen liefen bis in die Verkaufszone. Die Erholung kann vorher enden.${cfV}`,'n'],
+  active:['Verkaufszone erreicht',`In ${P} der ähnlichen Fälle drehte der Kurs hier nach unten. Nicht nachkaufen.${cfV} Über ${inv} ist der Plan falsch.`,'g'],
+  'thru-risk':['Vorsicht',`Der Kurs ist in der Verkaufszone, stieg aber in ${P0(1-ad.p)} der ähnlichen Fälle noch darüber hinaus.`,'w'],
+  thru:[back?'Kurz darüber hinaus':'Verkaufszone überlaufen',back?'Der Kurs stieg kurz über die Verkaufszone und ist wieder drin. Die Statistik der Zone gilt dann nicht mehr.':`Der Kurs ist über die Verkaufszone gestiegen. Die Abwärtszählung wird schwächer, über ${inv} ist sie falsch.`,'x']}[ad.code];
+ else if(b.up)[h,t,tone]={real:['Ziel realistisch',`Ähnliche Wellen erreichten die Zielbox in ${P} der Fälle.`,'g'],open:['Ziel möglich',`Die Zielbox wird in ${P} der ähnlichen Fälle erreicht. Teilgewinne vorher sind vernünftig.`,'w'],
+  ambi:['Ziel ehrgeizig',`Nur ${P} der ähnlichen Wellen erreichten die Zielbox. Gewinne eher früher sichern.`,'n'],ok:['Im Zielbereich',`In ${P} der ähnlichen Fälle endete die Welle in der Zielbox. Gewinne absichern.`,'g'],
+  over:['Ziel übertroffen','Die Welle läuft über die Zielbox hinaus. Nicht hinterherlaufen, auf die nächste Korrektur warten.','x']}[ad.code];
+ else[h,t,tone]={real:['Mit Käufen warten',`Ähnliche Abwärtswellen fielen in ${P} der Fälle bis in die Zielbox.`,'w'],open:['Alarm setzen',`Die Zielbox unten wird in ${P} der ähnlichen Fälle erreicht. Alarm bei ${edge} setzen.`,'w'],
+  ambi:['Tiefes Ziel eher unwahrscheinlich',`Nur ${P} der ähnlichen Abwärtswellen fielen bis in die Zielbox. Der Rückgang endet oft früher.`,'n'],ok:['Im Zielbereich unten',`In ${P} der ähnlichen Fälle endete der Rückgang in der Zielbox. Auf eine Wende achten.`,'g'],
+  over:['Unter das Ziel gefallen','Die Abwärtswelle verlängert sich. Nicht vorschnell kaufen.','x']}[ad.code];
+ const n=pl.boxes[1],nt=n&&n.odds?` Danach: ${n.corr?n.name:'Zielbox'} ${br(n,c.ccy)} in ${P0(n.odds.reach)} der Fälle.`:'';
+ return{h,t:t+nt,tone,n:b.odds.n}}
+const TREND={'1':['mit dem großen Trend','t1','✓'],'0':['großer Trend gemischt','t0','–'],'-1':['gegen den großen Trend','t-','!']};
 function planRows(pl,a,c){const f=p=>nf(p,c.ccy),R=[];
- pl.boxes.forEach((b,i)=>R.push({p:(b.lo+b.hi)/2,cls:b.corr?'by':'tg',k:b.name,w:b.lbl,v:br(b,c.ccy),d:b.lo<=a.px&&b.hi>=a.px?'hier':dPct(b.mid??(b.lo+b.hi)/2,a.px),run:i===0}));
+ pl.boxes.forEach((b,i)=>R.push({p:(b.lo+b.hi)/2,cls:b.corr?'by':'tg',k:b.name,w:b.lbl,v:br(b,c.ccy),d:b.lo<=a.px&&b.hi>=a.px?'hier':dPct(b.mid??(b.lo+b.hi)/2,a.px),run:i===0,pr:oddsLine(b,i)}));
  if(pl.conf)R.push({p:pl.conf.p,cls:'cf',k:'Bestätigung',v:(pl.conf.p>a.px?'über ':'unter ')+f(pl.conf.p),d:dPct(pl.conf.p,a.px)});
  R.push({p:pl.inv,cls:'iv',k:'Ungültig',v:(pl.inv>a.px?'über ':'unter ')+f(pl.inv),d:dPct(pl.inv,a.px)});
  R.push({p:a.px,cls:'px',k:'Kurs jetzt',v:f(a.px),d:''});return R.sort((x,y)=>y.p-x.p)}
 function planHTML(a,c,deg){const pl=planFor(a,deg),lbl=pl&&pl===a.planM?'Plan · großes Bild (Tag)':'Plan · Nahaufnahme (Stunden)';
  if(!pl||!pl.boxes.length)return`<div class="plan"><div class="phead"><span>${lbl}</span></div><p class="ptitle">Gerade keine klare Zählung.</p><p class="ptext">Zu wenige eindeutige Wendepunkte. Die Zonen und Szenarien weiter unten gelten trotzdem.</p></div>`;
+ const rc=recOf(pl,c),tr=TREND[String(pl.trend??0)];
  return`<div class="plan"><div class="phead"><span>${lbl}</span><span class="pimp ${pl.impUp?'up':'dn'}">${pl.impUp?'▲ Impuls aufwärts':'▼ Impuls abwärts'}</span></div>
- <p class="ptitle">${esc(planTitle(pl,c))}</p><ol class="lad">${planRows(pl,a,c).map(r=>`<li class="${r.cls}${r.run?' run':''}"><i></i><span>${esc(r.k)}${r.w?` <small>W${esc(r.w)}</small>`:''}</span><b>${esc(r.v)}</b><em>${esc(r.d)}</em></li>`).join('')}</ol>
+ <p class="ptitle">${esc(planTitle(pl,c))}</p>
+ ${rc?`<div class="rec ${rc.tone}"><div class="rtop"><span>Empfehlung aus vergangenen Mustern</span><a class="trd ${tr[1]}" href="#wissen/trendfilter"><i aria-hidden="true">${tr[2]}</i>${tr[0]}</a></div><b>${esc(rc.h)}</b><p>${esc(rc.t)}</p><small>Basis: ${rc.n} frühere Schwünge dieser Aktie auf ${pl===a.planM?'Tagesbasis':'Stundenbasis'}. <a href="#wissen/wahrscheinlichkeit">Wie verlässlich?</a></small></div>`:`<p class="trline"><a class="trd ${tr[1]}" href="#wissen/trendfilter"><i aria-hidden="true">${tr[2]}</i>${tr[0]}</a>${pl.boxes[0].odds?'':' <span class="muted">Zu wenige frühere Schwünge dieser Größe für eine Wahrscheinlichkeit.</span>'}</p>`}
+ <ol class="lad">${planRows(pl,a,c).map(r=>`<li class="${r.cls}${r.run?' run':''}"><i></i><span>${esc(r.k)}${r.w?` <small>W${esc(r.w)}</small>`:''}</span><b>${esc(r.v)}</b><em>${esc(r.d)}</em>${r.pr?`<span class="pp">${r.pr.p!=null?meter(r.pr.p,r.cls):''}${esc(r.pr.t)}</span>`:''}</li>`).join('')}</ol>
  <dl class="pdl">${planText(pl,c,a.px).map(([h,t])=>`<div><dt>${h}</dt><dd>${esc(t)}</dd></div>`).join('')}</dl></div>`}
 
 /* ---------- Kerzen ---------- */
@@ -145,8 +193,66 @@ function miniCandles(bars,sig){const b=bars.slice(-10),W=10*16,H=56,lo=Math.min(
  return`<svg viewBox="0 0 ${W} ${H}" class="mc" aria-hidden="true">${b.map((x,i)=>{const cx=i*16+8,age=b.length-1-i,hit=sig.find(k=>k.age===age),col=x.c>=x.o?'var(--bull)':'var(--bear)';
   return`${hit?`<rect x="${cx-7}" y="1" width="14" height="${H-2}" rx="4" fill="var(--sh1)" stroke="var(--sh3)"/>`:''}<line x1="${cx}" x2="${cx}" y1="${y(x.h).toFixed(1)}" y2="${y(x.l).toFixed(1)}" stroke="${col}" stroke-width="1.4"/><rect x="${cx-4}" y="${y(Math.max(x.o,x.c)).toFixed(1)}" width="8" height="${Math.max(1,y(Math.min(x.o,x.c))-y(Math.max(x.o,x.c))).toFixed(1)}" fill="${col}"/>`}).join('')}</svg>`}
 const AGE=['letzte Kerze','vorletzte Kerze','vor drei Kerzen'];
-function renderKerzen(c,a){const D=S.data[c.id],blk=(t,bars,sig)=>`<div class="kz"><div class="kzh"><b>${t}</b>${miniCandles(bars,sig)}</div>${sig.length?`<ul>${sig.map(k=>`<li class="${k.dir>0?'u':k.dir<0?'d':''}"><span class="kd">${k.dir>0?'▲':k.dir<0?'▼':'◆'}</span><span><b>${esc(k.title)}</b> <small>${AGE[k.age]}</small><br>${esc(k.text)}</span></li>`).join('')}</ul>`:'<p class="muted">Keine auffällige Kerze. Normale Bewegung.</p>'}</div>`;
- $('kerzen').innerHTML=blk('Stundenkerzen',D.h,a.cH)+blk('Tageskerzen',D.d,a.cD)+'<p class="muted" style="margin-top:6px">Die jüngste Kerze kann sich bis zu ihrem Schluss noch ändern. Muster zählen erst mit dem Schlusskurs.</p>'}
+// Bilanz des Musters in der eigenen Historie dieser Aktie: ging es danach in Pfeilrichtung weiter?
+function kRec(k,ks,unit,name){const o=ks&&ks.S&&ks.S[k.key];if(!o||o.n<5||!k.dir)return'';
+ return`<small class="krec">Bei ${esc(name)} bisher ${o.hit} von ${o.n} Mal in Pfeilrichtung weiter (nach ${ks.h} ${unit}): ${hp(o.hit/o.n)}. Ohne Muster: ${hp(o.base)}.</small>`}
+function renderKerzen(c,a){const D=S.data[c.id],H=a.hist||{},blk=(t,bars,sig,ks,unit)=>`<div class="kz"><div class="kzh"><b>${t}</b>${miniCandles(bars,sig)}</div>${sig.length?`<ul>${sig.map(k=>`<li class="${k.dir>0?'u':k.dir<0?'d':''}"><span class="kd">${k.dir>0?'▲':k.dir<0?'▼':'◆'}</span><span><b>${esc(k.title)}</b> <small>${AGE[k.age]}</small><br>${esc(k.text)}${kRec(k,ks,unit,c.name)}</span></li>`).join('')}</ul>`:'<p class="muted">Keine auffällige Kerze. Normale Bewegung.</p>'}</div>`;
+ $('kerzen').innerHTML=blk('Stundenkerzen',D.h,a.cH,H.kH,'Stunden')+blk('Tageskerzen',D.d,a.cD,H.kD,'Tagen')+'<p class="muted" style="margin-top:6px">Die jüngste Kerze kann sich bis zu ihrem Schluss noch ändern. Muster zählen erst mit dem Schlusskurs. Für sich allein sind Kerzenmuster kein verlässliches Signal: Im Rückblick lagen die meisten kaum über dem, was ohne Muster passierte.</p>'}
+
+/* ---------- Muster aus der Vergangenheit (Tagesschlusskurse, ganze Historie) ---------- */
+const BL=['bis 38,2 %','38,2–50 %','50–61,8 %','61,8–78,6 %','78,6–100 %','über 100 %'];
+function renderMuster(c,a){const el=$('muster'),H=a&&a.hist;
+ if(!H||H.err||!H.pr||!H.pr.dn||!H.pr.dn.n){el.innerHTML=`<p class="muted">Zu wenig Kursgeschichte für eine Auswertung.</p>`+stHTML(c);return}
+ const f=p=>nf(p,c.ccy),nw=H.now,kind=S.mk[c.id]||(nw&&nw.up?'up':'dn'),pr=H.pr[kind],dn=kind==='dn',mine=!!nw&&(nw.up?'up':'dn')===kind;
+ const from=H.from?new Date(H.from*1000).toLocaleDateString('de-DE',{month:'long',year:'numeric'}):'',B=WR.BANDS,cur=mine?B.findIndex((lo,i)=>nw.max>=lo&&nw.max<B[i+1]):-1;
+ const rows=B.slice(0,-1).map((lo,i)=>{const L=pr.list.filter(x=>x.rr>=lo&&x.rr<B[i+1]);return{n:L.length,c:L.filter(x=>x.cont).length,u:L.filter(x=>x.cont==null).length}}),mx=Math.max(1,...rows.map(r=>r.n));
+ const W1=dn?'Rücksetzer':'Erholungen',W1d=dn?'Rücksetzern':'Erholungen',W0=dn?'Anstieg':'Rückgang',NX=dn?'neues Hoch':'neues Tief',NXd=dn?'neuem Hoch':'neuem Tief';
+ const cap=(r,i)=>`${BL[i]}: ${r.n} ${W1}${r.n?`, danach ${r.c} mit ${NXd} (${hp(r.c/Math.max(1,r.n-r.u))})${r.u?`, ${r.u} noch offen`:''}`:''}.`;
+ const fibIn=rows[2].n+rows[3].n,deep=rows[5].n,tot=pr.n;
+ const nowTxt=nw?`<p class="mnow"><b>Jetzt:</b> ${nw.up?'Erholung':'Rücksetzer'} seit ${dateDE(nw.t0)} von ${esc(f(nw.start))} ${nw.up?'auf bis zu':'auf bis zu'} ${esc(f(nw.ext))}. Das sind bisher ${hp(nw.max)} ${nw.up?'des Rückgangs':'des Anstiegs'} davor (ab ${esc(f(nw.ref))}), mit dem heutigen Kurs ${hp(nw.depth)}.</p>`:'';
+ const td2=(k,typ,now)=>`<tr><td>${k}</td><td class="num">${typ}</td><td class="num">${now}</td></tr>`;
+ el.innerHTML=`<p class="muted">Ausgewertet: ${H.days.toLocaleString('de-DE')} Handelstage seit ${from}, Tagesschlusskurse. Gezählt sind alle Bewegungen ab ${hp(a.pMaj)}, das ist für ${esc(c.name)} eine normale Schwankung.</p>${nowTxt}
+ <div class="seg small" id="mkSeg" role="group" aria-label="Art der Gegenbewegung"><button data-mk="dn" aria-pressed="${dn}">Rücksetzer</button><button data-mk="up" aria-pressed="${!dn}">Erholungen</button></div>
+ <div class="hb"><p class="hbt">${dn?'Wie tief liefen Rücksetzer nach Anstiegen':'Wie weit liefen Erholungen nach Rückgängen'}, gemessen am ${W0} davor (${tot} Fälle)</p>
+  <ol class="hbl">${rows.map((r,i)=>`<li><button class="hr${i===cur?' cur':''}" data-b="${i}" aria-label="${esc(cap(r,i))}"><span class="hl">${BL[i]}${i===cur?'<em>jetzt</em>':''}</span><span class="hbar">${r.c?`<i class="a" style="width:calc(${(r.c/mx*100).toFixed(1)}% - ${r.n-r.c?1:0}px)"></i>`:''}${r.n-r.c?`<i class="b" style="width:calc(${((r.n-r.c)/mx*100).toFixed(1)}% - ${r.c?1:0}px)"></i>`:''}</span><b>${r.n}</b></button></li>`).join('')}</ol>
+  <div class="key hk"><span><i class="ka"></i>danach ${NX}</span><span><i class="kb"></i>danach kein ${NX}${rows.some(r=>r.u)?' oder noch offen':''}</span></div>
+  <p class="hcap" id="hcap" aria-live="polite">Tippe auf eine Zeile für Details.</p></div>
+ <p class="mfind">Nur ${fibIn} von ${tot} ${W1d} endeten in der klassischen Fibonacci-Zone 50 bis 78,6 % (${hp(fibIn/tot)}). ${deep} von ${tot} liefen weiter als der ganze ${W0} davor.${dn?' Eine Kaufzone ist deshalb ein Bereich für einen Alarm, kein sicherer Boden.':''}</p>
+ <table class="tv"><thead><tr><th>${W1}</th><th class="num">typisch</th><th class="num">jetzt</th></tr></thead><tbody>
+  ${td2(dn?'Tiefe':'Höhe',hp(pr.rr),mine?hp(nw.max):'–')}${td2('Dauer in Handelstagen',pr.bars==null?'–':Math.round(pr.bars),mine?nw.bars:'–')}
+  ${td2('RSI am Wendepunkt',pr.rsi==null?'–':pr.rsi.toFixed(0),a.rD==null?'–':a.rD.toFixed(0)+' heute')}${td2('Abstand zur SMA 50',pr.d50==null?'–':pct(pr.d50),a.s50?pct(a.px/a.s50-1)+' heute':'–')}
+  ${td2('danach '+NX,P0(pr.contRate),'–')}</tbody></table>
+ <p class="muted" style="margin-top:8px">„Typisch“ ist der mittlere Wert (Median). RSI und Abstand zur 50-Tage-Linie haben im Rückblick-Test die Trefferquote der Boxen nicht verbessert. Sie stehen hier zur Einordnung und fließen nicht in die Prozentzahlen ein.</p>
+ <details><summary>Als Tabelle</summary><table><thead><tr><th>${dn?'Tiefe':'Höhe'}</th><th class="num">Fälle</th><th class="num">danach ${NX}</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td>${BL[i]}</td><td class="num">${r.n}</td><td class="num">${r.c}${r.u?` (+${r.u} offen)`:''}</td></tr>`).join('')}</tbody></table></details>`+stHTML(c);
+ el.dataset.k=kind;el._cap=i=>cap(rows[i],i)}
+
+/* ---------- Selbsttest: Stunden-Plan rückwirkend durchspielen ---------- */
+function stHTML(c){const r=LS.get('bt',{})[c.id],run=S.st&&S.st.id===c.id,err=S.stErr&&S.stErr.id===c.id?S.stErr.msg:'',busyOther=S.st&&!run;
+ let h=`<div class="st"><h3>Selbsttest: Hätte der Stunden-Plan früher funktioniert?</h3><p class="muted">Die App spielt die letzten Monate Stunde für Stunde durch und sieht dabei nur die Kurse bis zu diesem Zeitpunkt. Zum Vergleich dienen zufällige Zeitpunkte mit gleicher Richtung und gleichen Abständen. Stop ist die Ungültig-Marke, Zeitlimit 15 Handelstage.</p>`;
+ if(run)h+=`<p class="stp"><span class="mtr cf" aria-hidden="true"><i id="stBar" style="width:${Math.round(S.st.prog*100)}%"></i></span><span id="stP">Läuft … ${Math.round(S.st.prog*100)} %</span></p>`;
+ else h+=`<p style="margin-top:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn" id="stGo"${busyOther?' disabled':''}>${r?'Neu testen':'Selbsttest starten'}</button><span class="muted">${busyOther?'Ein anderer Test läuft gerade.':S.mode==='live'?'Kostet 1 Abruf bei Twelve Data, dauert auf dem Handy etwa eine halbe Minute.':'Läuft mit den Demo-Daten.'}</span></p>`;
+ if(err)h+=`<p class="err" style="margin-top:6px">${esc(err)}</p>`;
+ if(r&&r.sum)h+=stRes(r);return h+'</div>'}
+function stRes(r){const R=r.sum.res,v=o=>!o||o.n<10||o.rand==null?'zu wenige Fälle':o.hit-o.rand>=0.08?'besser als Zufall':o.hit-o.rand<=-0.08?'schlechter als Zufall':'kein Vorteil';
+ const row=(nm,o)=>`<tr><td>${nm}<br><small class="muted">${v(o)}</small></td><td class="num">${o?o.n:0}</td><td class="num"><b>${o&&o.n?hp(o.hit):'–'}</b></td><td class="num">${o&&o.rand!=null?hp(o.rand):'–'}</td></tr>`;
+ const tb=(k)=>`<table class="stt"><thead><tr><th>Ereignis, dann Ziel</th><th class="num">Fälle</th><th class="num">Treffer</th><th class="num">Zufall</th></tr></thead><tbody>${row('Kurs in Kauf- oder Verkaufszone, dann Bestätigung',R['conf'+k])}${row('Kurs in Kauf- oder Verkaufszone, dann nächste Box',R['next'+k])}${row('Zielbox vor dem Kurs, dann erreicht',R['target'+k])}</tbody></table>`;
+ const all=['conf','next','target'].map(k=>R[k]).filter(o=>o&&o.n>=10&&o.rand!=null),edge=all.length?all.reduce((x,o)=>x+(o.hit-o.rand)*o.n,0)/all.reduce((x,o)=>x+o.n,0):null;
+ return`<p class="muted" style="margin-top:12px">${r.mode==='demo'?'<b>Mit Demo-Daten.</b> ':''}Zeitraum ${dateY(r.sum.from)} bis ${dateY(r.sum.to)} (rund ${r.sum.days} Handelstage), getestet am ${new Date(r.when).toLocaleDateString('de-DE')}.</p>${tb('')}
+ <p class="stv">${edge==null?'Zu wenige Fälle für ein Urteil.':Math.abs(edge)<0.05?'Gesamt: Die Boxen trafen etwa so oft wie zufällige Ziele in gleichem Abstand. Die Prozentzahlen am Plan sind deshalb wichtiger als die Box allein.':edge>0?`Gesamt: Die Boxen trafen im Schnitt ${Math.round(edge*100)} Punkte öfter als zufällige Ziele.`:`Gesamt: Die Boxen trafen im Schnitt ${Math.round(-edge*100)} Punkte seltener als zufällige Ziele.`}</p>
+ <details><summary>Nach großem Trend getrennt</summary><p class="muted" style="margin:6px 0">Nur Pläne mit dem großen Trend:</p>${tb('T')}<p class="muted" style="margin:10px 0 6px">Pläne gegen den Trend oder bei gemischtem Trend:</p>${tb('X')}</details>
+ <p class="muted" style="margin-top:6px">Treffer heißt: Ziel vor dem Stop erreicht. Fälle ohne Entscheidung innerhalb von 15 Handelstagen zählen nicht.</p>`}
+function stProg(){const p=S.st?Math.round(S.st.prog*100):0,b=$('stBar'),t=$('stP');if(b)b.style.width=p+'%';if(t)t.textContent=S.st&&S.st.msg?S.st.msg:`Läuft … ${p} %`}
+async function stRun(c){if(S.st||!S.data[c.id])return;const D=S.data[c.id];S.st={id:c.id,prog:0,msg:''};S.stErr=null;renderMuster(c,A[c.id]);
+ try{let H;if(S.mode==='live'){const key=LS.get('key','');if(!key)throw new Error('Kein Twelve-Data-Schlüssel gespeichert.');
+   S.st.msg='Lade Stundenkerzen …';stProg();H=toBars(await td('time_series',{symbol:c.sym,exchange:c.ex,interval:'1h',outputsize:5000,timezone:'UTC',order:'ASC'},key,t=>{S.st.msg=t;stProg()}));S.st.msg='';}
+  else H=D.hx||D.h;
+  if(!H||H.length<1300)throw new Error(`Zu wenige Stundenkerzen für einen Test (${H?H.length:0}, nötig sind mindestens 1.300).`);
+  const T=WR.stInit(H,D.d),n0=T.t,tot=Math.max(1,H.length-n0);
+  await new Promise((res,rej)=>{const step=()=>{try{const t0=performance.now();let done=false;while(!done&&performance.now()-t0<35)done=WR.stStep(T,6);S.st.prog=Math.min(1,(T.t-n0)/tot);stProg();done?res():setTimeout(step,0)}catch(e){rej(e)}};step()});
+  const all=LS.get('bt',{});all[c.id]={sym:c.sym,mode:S.mode,when:Date.now(),sum:WR.stSum(T)};LS.set('bt',all)}
+ catch(e){S.stErr={id:c.id,msg:'Selbsttest nicht möglich: '+e.message}}
+ finally{S.st=null}
+ if(S.view==='aktie'&&S.sel===c.id&&A[c.id])renderMuster(c,A[c.id])}
 
 /* ---------- Ansichten ---------- */
 const VIEWS={lage:'v-lage',aktie:'v-aktie',einstellungen:'v-einst',wissen:'v-wissen'};
@@ -178,7 +284,8 @@ function renderLage(){const when=S.stamp?S.stamp.toLocaleString('de-DE',{weekday
  $('watch').innerHTML=rows.map(({c,a})=>{if(!a)return`<li><button data-id="${esc(c.id)}" disabled><span><span class="nm">${esc(c.name)}</span></span><span></span><span></span><span class="err">${esc(S.err[c.id]?shortErr(S.err[c.id]):'Keine Daten')}</span></button></li>`;
   const ch=chgOf(c,a),w=a.wm||a.wM,hot=notesFor(c.id).filter(n=>n.lvl===3).length;
   const pl=lagePlan(a),b0=pl&&pl.boxes[0];
-  const dz=b0?(pl.state==='in'?`<b class="chip ${b0.corr?'by':'tg'}">${b0.corr?b0.name:'Zielbox'}</b>Kurs drin`:`<b class="${b0.corr?'cby':'ctg'}">${pct(((b0.lo+b0.hi)/2)/a.px-1)}</b>bis ${b0.corr?b0.name:'Zielbox'}`):a.inZone?`<b>in Zone</b>${a.inZone.s===3?'stark':'mittel'}`:a.nearest?(Math.abs(a.dist)<0.002?'<b>direkt</b>an Zone':`<b>${pct(a.dist)}</b>bis Zone`):'<b>–</b>';
+  const os=b0&&b0.odds?oddsShort(b0,0):'',oz=os&&os!=='durch'?`<small class="oz">${/^[<>\d]/.test(os)?'Chance '+os:os}</small>`:'';
+  const dz=b0?(pl.state==='in'?`<b class="chip ${b0.corr?'by':'tg'}">${b0.corr?b0.name:'Zielbox'}</b>Kurs drin${oz}`:`<b class="${b0.corr?'cby':'ctg'}">${pct(((b0.lo+b0.hi)/2)/a.px-1)}</b>bis ${b0.corr?b0.name:'Zielbox'}${oz}`):a.inZone?`<b>in Zone</b>${a.inZone.s===3?'stark':'mittel'}`:a.nearest?(Math.abs(a.dist)<0.002?'<b>direkt</b>an Zone':`<b>${pct(a.dist)}</b>bis Zone`):'<b>–</b>';
   return`<li><button data-id="${esc(c.id)}"><span><span class="nm">${esc(c.name)}${hot?'<span class="dot" title="Hinweis"></span>':''}</span><br><span class="px">${esc(nf(a.px,c.ccy))} <span class="${ch>=0?'up':'dn'}">${pct(ch)}</span></span><br><span class="wv">${w?esc(w.run):''}</span> ${tfg(a.tf)}</span>${spark(c,a)}<span class="dz">${dz}</span></button></li>`}).join('');}
 
 function renderAktie(){if(!A[S.sel]){const f=cfg.find(c=>A[c.id]);if(!f){$('aName').textContent='Keine Kursdaten';$('aSent').textContent='Unter Einstellungen den Schlüssel speichern und „Live laden“ antippen.';return}S.sel=f.id}
@@ -191,7 +298,7 @@ function renderAktie(){if(!A[S.sel]){const f=cfg.find(c=>A[c.id]);if(!f){$('aNam
  const ns=notesFor(c.id);$('aNotes').innerHTML=ns.length?ns.slice(0,3).map(n=>noteHTML(n)).join(''):'';
  [...$('tf').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.tf===S.tf));[...$('ov').children].forEach(b=>b.setAttribute('aria-pressed',!!S.ov[b.dataset.ov]));
  $('plan').innerHTML=planHTML(a,c,S.tf==='1D'?'M':'m');
- drawChart(c,a);renderKerzen(c,a);renderZones(c,a);renderScen(c,a);renderCalc(c,a);renderWaves(c,a);renderNews(c);renderStats(c,a);loadNews(c)}
+ drawChart(c,a);renderMuster(c,a);renderKerzen(c,a);renderZones(c,a);renderScen(c,a);renderCalc(c,a);renderWaves(c,a);renderNews(c);renderStats(c,a);loadNews(c)}
 
 /* ---------- Chart ---------- */
 let chart=null,chart2=null,series=null,raf=0,zoneList=[],boxList=[],keyHTML='';
@@ -250,14 +357,14 @@ function drawChart(c,a){const el=$('chart');cancelAnimationFrame(raf);if(chart){
  chart.subscribeClick(pa=>{if(!pa.point)return;const p=series.coordinateToPrice(pa.point.y);if(p==null)return;const z=a.Z.find(z=>p>=z.lo&&p<=z.hi);
   if(z)$('tap').innerHTML=`<b>${esc(zName(z,a))}: ${esc(zr(z,c.ccy))}</b>, ${z.kinds} Quellen: ${esc(z.src.join(', '))}. <a href="#wissen/zone">Was heißt das?</a>`;
   else{const near=a.Z.slice().sort((x,y)=>Math.abs(x.mid-p)-Math.abs(y.mid-p))[0];$('tap').innerHTML=`<b>${esc(nf(p,c.ccy))}</b>${near?`, nächste Zone ${esc(zr(near,c.ccy))} (${pct(near.mid/p-1)})`:''}.`}});
- keyHTML=[pl&&'<span><i style="background:var(--org)"></i>'+(pl.impUp?'Kaufzone':'Verkaufszone')+'</span><span><i style="background:var(--blu)"></i>Zielbox</span><span><i style="background:var(--bull);height:2px"></i>Bestätigung</span><span><i style="background:var(--bear);height:2px"></i>Ungültig</span>',S.ov.kz&&'<span>▲▼ Kerzen-Signal</span>',S.ov.zones&&'<span><i style="background:var(--sh3)"></i>Zone (dunkler = stärker)</span>',S.ov.maj&&'<span><i style="background:var(--contour)"></i>große Welle</span>',S.ov.min&&'<span><i style="background:#b07a10"></i>kleine Welle</span>',S.ov.prj&&'<span><i style="background:var(--course)"></i>Projektion (gestrichelt)</span>',S.ov.scen&&'<span><i style="background:var(--bull)"></i><i style="background:var(--bear)"></i>Szenario-Pfade</span>',S.ov.ma&&`<span><i style="background:#c27a12"></i>${S.tf==='1D'?'SMA 50':'EMA 9'}</span><span><i style="background:var(--mute)"></i>${S.tf==='1D'?'SMA 200':'EMA 21'}</span>`].filter(Boolean).join('');$('legend').innerHTML=keyHTML;
+ keyHTML=[pl&&'<span><i style="background:var(--org)"></i>'+(pl.impUp?'Kaufzone':'Verkaufszone')+'</span><span><i style="background:var(--blu)"></i>Zielbox</span><span><i style="background:var(--bull);height:2px"></i>Bestätigung</span><span><i style="background:var(--bear);height:2px"></i>Ungültig</span>'+(pl.boxes.some(b=>b.odds)?'<span>% = Chance laut Vergangenheit</span>':''),S.ov.kz&&'<span>▲▼ Kerzen-Signal</span>',S.ov.zones&&'<span><i style="background:var(--sh3)"></i>Zone (dunkler = stärker)</span>',S.ov.maj&&'<span><i style="background:var(--contour)"></i>große Welle</span>',S.ov.min&&'<span><i style="background:#b07a10"></i>kleine Welle</span>',S.ov.prj&&'<span><i style="background:var(--course)"></i>Projektion (gestrichelt)</span>',S.ov.scen&&'<span><i style="background:var(--bull)"></i><i style="background:var(--bear)"></i>Szenario-Pfade</span>',S.ov.ma&&`<span><i style="background:#c27a12"></i>${S.tf==='1D'?'SMA 50':'EMA 9'}</span><span><i style="background:var(--mute)"></i>${S.tf==='1D'?'SMA 200':'EMA 21'}</span>`].filter(Boolean).join('');$('legend').innerHTML=keyHTML;
  const zov=$('zov'),zlab=$('zlab'),bov=$('bov');let sig='';
  const loop=()=>{if(!chart||!series)return;const w=el.clientWidth-chart.priceScale('right').width();if(w<=0||!el.clientHeight){raf=requestAnimationFrame(loop);return}const ys=zoneList.map(z=>[series.priceToCoordinate(z.hi),series.priceToCoordinate(z.lo),z.s]);
   const ts=chart.timeScale(),vr=ts.getVisibleLogicalRange(),L0=bars.length-1,av=vr?Math.max(8,vr.to-L0):30,X=[[L0-0.15*av,L0+0.45*av],[L0+0.42*av,L0+av]].map(q=>q.map(Math.round)),bx=boxList.map((b,k)=>[ts.logicalToCoordinate(X[k][0]),ts.logicalToCoordinate(X[k][1]),series.priceToCoordinate(b.hi),series.priceToCoordinate(b.lo)]);
   const ns=w+'|'+ys.map(y=>y.map(v=>v==null?'x':Math.round(v)).join(',')).join(';')+'|'+bx.map(y=>y.map(v=>v==null?'x':Math.round(v)).join(',')).join(';');if(ns!==sig){sig=ns;
    const lc=[ts.logicalToCoordinate(bars.length-1),series.priceToCoordinate(bars[bars.length-1].c)],pts=[lc,...bx.map(([x1,x2,y1,y2],i)=>[(x1+x2)/2,boxList[i].corr?Math.max(y1,y2)-Math.abs(y2-y1)*0.35:Math.min(y1,y2)+Math.abs(y2-y1)*0.35])].filter(q=>q.every(v=>v!=null));
    bov.style.width=w+'px';bov.innerHTML=(pts.length>1?`<svg class="bpath" width="${w}" height="${el.clientHeight}"><polyline points="${pts.map(q=>q.map(v=>v.toFixed(1)).join(',')).join(' ')}"/>${pts.slice(1).map(q=>`<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="3.5"/>`).join('')}</svg>`:'')+bx.map(([x1,x2,y1,y2],i)=>{if([x1,x2,y1,y2].some(v=>v==null))return'';const b=boxList[i],L=Math.max(0,Math.min(x1,w)),R=Math.min(w,x2);if(R-L<4)return'';const T=Math.min(y1,y2),Hh=Math.max(6,Math.abs(y2-y1));
-    return`<div class="bx ${b.corr?'by':'tg'}${i===0?' run':''}" style="left:${L}px;width:${R-L}px;top:${T}px;height:${Hh}px"><span>${esc(R-L<78?({Kaufzone:'Kauf',Verkaufszone:'Verkauf',Zielbox:'Ziel'})[b.name]:b.name)} ${esc(b.lbl)}</span></div>`}).join('');zov.style.width=w+'px';zov.innerHTML=ys.map(([a1,b1,s])=>a1==null||b1==null?'':`<div style="top:${Math.min(a1,b1)}px;height:${Math.max(3,Math.abs(b1-a1))}px;background:var(--sh${s})"></div>`).join('');
+    return`<div class="bx ${b.corr?'by':'tg'}${i===0?' run':''}" style="left:${L}px;width:${R-L}px;top:${T}px;height:${Hh}px"><span>${esc(R-L<130?({Kaufzone:'Kauf',Verkaufszone:'Verkauf',Zielbox:'Ziel'})[b.name]:b.name)} ${esc(b.lbl)}${b.odds?' · '+esc(oddsShort(b,i)):''}</span></div>`}).join('');zov.style.width=w+'px';zov.innerHTML=ys.map(([a1,b1,s])=>a1==null||b1==null?'':`<div style="top:${Math.min(a1,b1)}px;height:${Math.max(3,Math.abs(b1-a1))}px;background:var(--sh${s})"></div>`).join('');
    zlab.style.width=w+'px';const H=el.clientHeight;let lastY=-99;zlab.innerHTML=ys.map((y,i)=>({y:Math.min(y[0]??-1e9,y[1]??-1e9),z:zoneList[i]})).filter(o=>o.y>16&&o.y<H-66).sort((p,q)=>p.y-q.y).map(o=>{if(o.y-lastY<19)return'';lastY=o.y;const n=o.z.src.length,srcs=zShort(o.z.src[0])+(n>1?' +'+(n-1):'');return`<span class="s${o.z.s}" style="top:${Math.round(o.y)}px"><b>${o.z===a.inZone?'Kurs in Zone':o.z.mid>a.px?'Widerstand':'Unterstützung'}:</b> ${esc(srcs)}</span>`}).join('')}
   raf=requestAnimationFrame(loop)};raf=requestAnimationFrame(loop)}
 
@@ -340,6 +447,10 @@ $('tf').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)re
 $('ov').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.ov[b.dataset.ov]=!S.ov[b.dataset.ov];LS.set('ov',S.ov);renderAktie()});
 $('refresh').addEventListener('click',()=>LS.get('key','')?loadLive():(location.hash='einstellungen'));
 $('gq').addEventListener('input',e=>WRG.render($('glist'),e.target.value));
+$('muster').addEventListener('click',e=>{const c=cfg.find(x=>x.id===S.sel),a=A[S.sel];if(!c||!a)return;
+ if(e.target.closest('#stGo')){stRun(c);return}
+ const m=e.target.closest('[data-mk]');if(m){S.mk[c.id]=m.dataset.mk;renderMuster(c,a);return}
+ const r=e.target.closest('[data-b]');if(r&&$('muster')._cap){$('hcap').textContent=$('muster')._cap(+r.dataset.b);$('muster').querySelectorAll('.hr').forEach(x=>x.classList.toggle('sel',x===r))}});
 $('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(S.alarmText||'');$('copied').textContent='Kopiert.'}catch(e){$('copied').textContent='Kopieren ist hier nicht erlaubt. Bitte die Werte abschreiben.'}});
 ['cE','cS','cR'].forEach(id=>$(id).addEventListener('input',()=>{const c=cfg.find(x=>x.id===S.sel),a=A[S.sel];if(!a)return;if(id==='cR'){const r=num($('cR').value);if(r>0)LS.set('risk',r)}else S.calc[c.id]={e:num($('cE').value),s:num($('cS').value)};calcOut(c,a)}));
 $('syms').addEventListener('change',e=>{const t=e.target;if(!t.dataset.f)return;const f=t.dataset.f,c=cfg[+t.dataset.i];let v=t.value.trim();if(f==='fac'){v=parseFloat(v.replace(',','.'));if(!(v>0))v=1;t.value=v}

@@ -20,7 +20,7 @@
 --paper:light-dark(#f4f8f8,#0d1b22);--sheet:light-dark(#ffffff,#122630);--ink:light-dark(#102a36,#dce8ec);--mute:light-dark(#587180,#8da5b0);
 --rule:light-dark(#d6e3e7,#21404c);--sh1:light-dark(#e3f1f6,#15333f);--sh2:light-dark(#b9dceb,#1d4c5f);--sh3:light-dark(#7fbcd6,#2b6d87);
 --contour:light-dark(#2c6c8c,#7cc0db);--course:light-dark(#b0207a,#ea72ba);--bull:light-dark(#1d8657,#43c189);--bear:light-dark(#c23a2e,#f06b5f);
---org:light-dark(#e07b12,#f29a3c);--blu:light-dark(#2a72c9,#5aa2f0);
+--org:light-dark(#e07b12,#e2832a);--blu:light-dark(#2a72c9,#5aa2f0);
 --serif:'Source Serif 4',Georgia,serif;--sans:Barlow,'Segoe UI',system-ui,sans-serif}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -206,11 +206,11 @@ details{border-top:1px solid var(--rule)}summary{padding:14px 0;font-weight:600;
 .ptitle{font-family:var(--serif);font-style:italic;font-size:21px;line-height:1.25;margin:6px 0 10px;text-wrap:balance}
 .lad{list-style:none;margin:0 0 10px;padding:0;border-left:2px solid var(--rule);margin-left:6px}
 .lad li{display:grid;grid-template-columns:minmax(0,1fr) auto 4.4em;gap:8px;align-items:baseline;padding:7px 0 7px 14px;position:relative;font-size:15px}
-.lad li i{position:absolute;left:-7px;top:12px;width:12px;height:12px;border-radius:3px;background:var(--rule)}
+.lad li>i{position:absolute;left:-7px;top:12px;width:12px;height:12px;border-radius:3px;background:var(--rule)}
 .lad li b{white-space:nowrap;font-weight:600}.lad li em{font-style:normal;color:var(--mute);font-size:13px;text-align:right;white-space:nowrap}
-.lad .tg i{background:var(--blu)}.lad .by i{background:var(--org)}.lad .cf i{background:var(--bull);height:4px;top:16px}.lad .iv i{background:var(--bear);height:4px;top:16px}
-.lad .px{color:var(--ink);font-weight:600}.lad .px i{background:var(--course);border-radius:50%}
-.lad .tg span{color:var(--blu)}.lad .by span{color:var(--org)}.lad .cf span{color:var(--bull)}.lad .iv span{color:var(--bear)}
+.lad .tg>i{background:var(--blu)}.lad .by>i{background:var(--org)}.lad .cf>i{background:var(--bull);height:4px;top:16px}.lad .iv>i{background:var(--bear);height:4px;top:16px}
+.lad .px{color:var(--ink);font-weight:600}.lad .px>i{background:var(--course);border-radius:50%}
+.lad .tg>span:first-of-type{color:var(--blu)}.lad .by>span:first-of-type{color:var(--org)}.lad .cf>span:first-of-type{color:var(--bull)}.lad .iv>span:first-of-type{color:var(--bear)}
 .ptext{font-size:15px;color:var(--mute)}
 .pdl{margin:0;display:grid;gap:6px}.pdl div{display:grid;grid-template-columns:4.6em minmax(0,1fr);gap:8px;font-size:15px}.pdl dt{font-weight:600;color:var(--ink)}.pdl dd{margin:0;color:var(--mute)}
 #bov{position:absolute;left:0;top:0;bottom:0;pointer-events:none;z-index:1;overflow:hidden}
@@ -232,6 +232,42 @@ details{border-top:1px solid var(--rule)}summary{padding:14px 0;font-weight:600;
 .kz li b{color:var(--ink)}.kz li small{font-size:12.5px}
 .kd{font-size:14px;line-height:1.5}.kz li.u .kd{color:var(--bull)}.kz li.d .kd{color:var(--bear)}
 .foot{font-size:13px;color:var(--mute);padding:24px 0}
+/* Empfehlung und Chancen am Plan */
+.rec{margin:0 0 12px;padding:10px 12px 9px;border-radius:12px;background:var(--sh1);border-left:4px solid var(--sh3)}
+.rec.g{border-left-color:var(--bull)}.rec.w{border-left-color:var(--contour)}.rec.n{border-left-color:var(--mute)}.rec.x{border-left-color:var(--bear)}
+.rtop{display:flex;justify-content:space-between;align-items:center;gap:6px 8px;flex-wrap:wrap;font-size:12.5px;color:var(--mute);margin-bottom:3px}
+.rec b{display:block;font-size:17px;line-height:1.3}.rec p{font-size:15px;margin-top:2px}.rec small{display:block;font-size:12.5px;color:var(--mute);margin-top:6px}
+.trd{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:600;color:var(--ink);text-decoration:none;padding:2px 9px 2px 3px;border-radius:999px;background:var(--sheet);box-shadow:0 0 0 1px var(--rule);white-space:nowrap}
+.trd i{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;font-style:normal;font-size:11px;line-height:1;color:#fff;background:var(--mute)}
+.trd.t1 i{background:var(--bull)}.trd.t- i{background:var(--bear)}
+.trline{margin:-4px 0 10px}
+.lad .pp{grid-column:1/-1;display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute);line-height:1.3}
+.mtr{flex:none;display:inline-block;width:64px;height:6px;border-radius:999px;background:color-mix(in srgb,var(--contour) 20%,transparent);overflow:hidden}
+.mtr i{display:block;height:100%;border-radius:999px;background:var(--contour)}
+.mtr.by{background:color-mix(in srgb,var(--org) 22%,transparent)}.mtr.by i{background:var(--org)}
+.mtr.tg{background:color-mix(in srgb,var(--blu) 22%,transparent)}.mtr.tg i{background:var(--blu)}
+.watch .dz .oz{display:block;font-size:12.5px;color:var(--mute);white-space:nowrap}
+/* Muster aus der Vergangenheit */
+.mnow{font-size:15px;margin:10px 0 2px}
+.hb{background:var(--sheet);border:1px solid var(--rule);border-radius:14px;padding:12px 14px 10px;margin:4px 0 12px}
+:root[data-ui=c] .hb,:root[data-ui=c] .st{border-color:transparent;border-radius:20px;box-shadow:0 1px 2px rgb(0 0 0/.05),0 8px 28px light-dark(rgb(16 42 54/.08),rgb(0 0 0/.35))}
+.hbt{font-size:14px;color:var(--mute);margin-bottom:6px}
+.hbl{list-style:none;margin:0;padding:0}
+.hr{display:grid;grid-template-columns:6.9em minmax(0,1fr) 2em;gap:10px;align-items:center;width:100%;background:none;border:0;padding:6px 6px;margin:0 -6px;width:calc(100% + 12px);min-height:34px;text-align:left;font-size:14px;border-radius:8px}
+.hr .hl{display:flex;flex-direction:column;align-items:flex-start;line-height:1.2;white-space:nowrap}
+.hr em{font-style:normal;font-size:11px;font-weight:600;margin-top:3px;padding:1px 7px;border-radius:999px;color:#fff;background:var(--course)}
+.hbar{display:flex;gap:2px;height:14px}.hbar i{display:block;height:100%}.hbar i:last-child{border-radius:0 4px 4px 0}
+.hbar i.a{background:var(--contour)}.hbar i.b{background:var(--sh3)}
+.hr b{text-align:right;font-weight:600}
+.hr.cur{background:color-mix(in srgb,var(--course) 9%,transparent)}.hr.sel{box-shadow:inset 0 0 0 1.5px var(--rule)}
+.hk{margin-top:8px}.hk .ka{background:var(--contour)}.hk .kb{background:var(--sh3)}
+.hcap{font-size:13.5px;color:var(--mute);margin-top:6px;min-height:1.4em}
+.mfind{font-size:15px;margin:2px 0 10px}
+.st{margin-top:18px;padding:14px;background:var(--sheet);border:1px solid var(--rule);border-radius:14px}
+.st h3{font-size:17px;margin-bottom:6px}
+.stp{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:14px;color:var(--mute)}.stp .mtr{width:120px}
+.stt{margin-top:8px}.stt td small{font-size:12.5px}.stv{font-size:15px;margin-top:8px}
+.krec{display:block;margin-top:4px;font-size:12.5px;color:var(--mute)}
 @media (prefers-reduced-motion:no-preference){.view.on{animation:in .18s ease-out}@keyframes in{from{opacity:.4}to{opacity:1}}}
 @media (max-width:420px){.watch button{grid-template-columns:minmax(0,1fr) 84px 78px}.watch svg{width:84px}.calc{grid-template-columns:1fr 1fr}.calc div:last-child{grid-column:1/-1}}
 </style>
@@ -244,7 +280,7 @@ details{border-top:1px solid var(--rule)}summary{padding:14px 0;font-weight:600;
   <p class="stat" id="stat">Lade …</p>
   <div class="notes" id="gNotes"></div>
   <ol class="watch" id="watch" aria-label="Beobachtete Aktien" style="margin-top:14px"></ol>
-  <p class="muted" style="margin-top:10px">Oben steht, was gerade in einer Kaufzone oder Zielbox ist oder ihr am nächsten kommt. Die Kästchen zeigen den Trend für Stunde, 4 Stunden und Tag.</p>
+  <p class="muted" style="margin-top:10px">Oben steht, was gerade in einer Kaufzone oder Zielbox ist oder ihr am nächsten kommt, darunter die Chance laut Vergangenheit. Die Kästchen zeigen den Trend für Stunde, 4 Stunden und Tag.</p>
 </div></section>
 
 <!-- ===== Aktie ===== -->
@@ -267,8 +303,9 @@ details{border-top:1px solid var(--rule)}summary{padding:14px 0;font-weight:600;
   </div>
   <div class="key" id="legend"></div>
   <div id="plan"></div>
+  <section class="sec" style="margin-top:18px"><h2>Muster aus der Vergangenheit<a class="qhelp" href="#wissen/muster" aria-label="Muster aus der Vergangenheit erklärt">?</a></h2><div id="muster"></div></section>
 
-  <section class="sec" style="margin-top:18px"><h2>Letzte Kerzen<a class="qhelp" href="#wissen/kerzenmuster" aria-label="Kerzenmuster erklärt">?</a></h2><div id="kerzen"></div></section>
+  <section class="sec"><h2>Letzte Kerzen<a class="qhelp" href="#wissen/kerzenmuster" aria-label="Kerzenmuster erklärt">?</a></h2><div id="kerzen"></div></section>
   <section class="sec"><h2>Hinweise</h2><div class="notes" id="aNotes"></div></section>
   <section class="sec"><h2>Zonen<a class="qhelp" href="#wissen/zone" aria-label="Was ist eine Zone?">?</a></h2>
     <p class="muted" style="margin-bottom:12px">Wo mehrere Marken zusammenfallen: Fibonacci beider Wellen, projizierte Wellenpunkte, Durchschnitte, frühere Hochs und Tiefs, runde Zahlen. Je dunkler, desto mehr Quellen.</p>

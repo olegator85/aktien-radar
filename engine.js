@@ -88,13 +88,78 @@ function planOf(c,w,piv,px,pr){if(!c||!w)return null;const d=c.d,lp=c.pts[c.n],k
   const mid=(b1.lo+b1.hi)/2,sg=b1.up?1:-1;let end=mid;if(cur!=null&&sg*(cur-mid)>0)end=cur;
   const b2=k<8?boxFor(k+1,[...v,end],d,null):null;if(b2)boxes.push(b2)}
  boxes.forEach(b=>{const q=(pr||[]).find(q=>q.j===b.j);b.i=q?q.i:null});
+ const endRun=b1?(()=>{const mid=(b1.lo+b1.hi)/2,sg=b1.up?1:-1;return cur!=null&&sg*(cur-mid)>0?cur:mid})():null;
  // Bestätigung: Bruch des letzten Gegen-Wendepunkts in Richtung der erwarteten Bewegung
  const b0=boxes[0],nextUp=b0?(b0.corr?!b0.up:b0.up):w.up;let conf=null;
  if(b0&&!b0.corr&&cur!=null){conf={p:cur,why:'neues '+(b0.up?'Hoch':'Tief')+' der laufenden Welle '+b0.lbl}}
  else{const after=piv.filter(p=>p.t>=c.pts[k-1].t&&!p.prov&&p.type===(nextUp?'H':'L')&&(nextUp?p.p>px:p.p<px));const q=after.length?after[after.length-1]:null;
   if(q)conf={p:q.p,why:'letztes '+(nextUp?'Zwischenhoch':'Zwischentief')+' der Gegenbewegung'}}
  let state='vor';if(b0){if(px>=b0.lo&&px<=b0.hi)state='in';else if(b0.up?px>b0.hi:px<b0.lo)state='durch'}
- return{k,run:w.run,impUp:d>0,boxes,conf,inv:w.inv,nextUp,state}}
+ return{k,run:w.run,impUp:d>0,boxes,conf,inv:w.inv,nextUp,state,cur,start:v[k-1],endRun}}
+
+/* ---------- Muster aus der Vergangenheit ----------
+   Für jeden abgeschlossenen ZigZag-Schwung werden Zustände gespeichert: wie weit der Kurs seit dem bisherigen Extrem zurückgelaufen ist
+   (pb, in Einheiten der Schwelle) und wie weit der Schwung danach noch über dieses Extrem hinaus lief (er, logarithmisch).
+   Daraus ergibt sich die Wahrscheinlichkeit, dass ein laufender Schwung eine Box noch erreicht. Im Rückblick-Test (nur vergangene
+   Schwünge als Basis) passten Vorhersage und Eintreffen gut zusammen; reine Größenvergleiche ohne diesen Zustand schätzten deutlich zu hoch. */
+const pbBin=pb=>pb<0.15?0:pb<0.35?1:pb<0.6?2:3;
+function swings(b,pct){const TL=-Math.log(1-pct),P=zigzag(b,pct).filter(p=>!p.prov),SW=[];
+ for(let i=1;i<P.length;i++){const m=P[i-1],e=P[i],up=e.type==='H';let ci=-1,ext=m.p;
+  for(let j=m.i+1;j<=e.i;j++){if(up){ext=Math.max(ext,b[j].h);if(b[j].h>=m.p*(1+pct)){ci=j;break}}else{ext=Math.min(ext,b[j].l);if(b[j].l<=m.p*(1-pct)){ci=j;break}}}
+  if(ci<0)continue;const sz=p=>Math.abs(Math.log(p/m.p)),fin=sz(e.p),st=[];let ex=ext;
+  for(let j=ci;j<=e.i;j++){ex=up?Math.max(ex,b[j].h):Math.min(ex,b[j].l);st.push([Math.abs(Math.log(ex/b[j].c))/TL,fin-sz(ex)])}
+  for(let k=e.i+1;k<b.length;k++){const c=b[k];if(up?c.l<=e.p*(1-pct):c.h>=e.p*(1+pct))break;st.push([Math.abs(Math.log(e.p/c.c))/TL,0])}
+  const ref=i>=2?Math.abs(m.p-P[i-2].p):0;SW.push({up,fin,st,i0:m.i,i1:e.i,t0:m.t,t1:e.t,p0:m.p,p1:e.p,rr:ref>0?Math.abs(e.p-m.p)/ref:null})}
+ return{pct,TL,SW,from:b.length?b[0].t:null,bars:b.length}}
+// P(laufender Schwung geht noch mindestens dx über sein bisheriges Extrem hinaus | ähnlicher Rücklauf seit dem Extrem)
+function pExt(B,up,pb,dx){if(!B)return null;const bin=pbBin(pb);let W=0,H=0,n=0;
+ for(const s of B.SW){if(s.up!==up)continue;const w=1/s.st.length;let u=0;for(const[q,er]of s.st){if(pbBin(q)!==bin)continue;W+=w;u=1;if(er>=dx-1e-9)H+=w}n+=u}
+ return n>=8&&W>0?{p:H/W,n}:null}
+// P(ein neuer Schwung in Richtung up wird mindestens dx groß) – für die Box nach der laufenden Welle
+function pFresh(B,up,dx){if(!B)return null;const L=B.SW.filter(s=>s.up===up);return L.length>=8?{p:L.filter(s=>s.fin>=dx-1e-9).length/L.length,n:L.length}:null}
+/* Nachkalibrierung p' = σ(a + b·logit(p)). Die Rohwerte oben gelten für beliebige Kursziele; an den Boxen des Plans weichen sie
+   systematisch ab (die Boxen liegen dort, wo Wellen häufig enden). Gelernt im Rückblick auf RKLB, QBTS, Airbus, QNC sowie
+   AAPL, QQQ, BTC und EUR/USD, über Kreuz geprüft (gelernt auf der einen Gruppe, geprüft auf der anderen).
+   Schlüssel: Ebene (M Tag, m Stunde) + R laufende Box / N nächste Box + c Kauf-/Verkaufszone / t Zielbox; F = weiter über die Box, wenn schon drin.
+   Weiter über die Box, solange sie noch nicht erreicht ist: Rohwert, der passte im Test besser. */
+const KAL={MRc:[1.35,1.28],MRt:[1.17,1.2],MNc:[0.94,0.31],MNt:[-0.69,0.61],mRc:[0.43,0.96],mRt:[0.57,0.96],mNc:[0.57,0.5],mNt:[-0.6,0.79],MF:[0.84,1.22],mF:[0.65,0.79]};
+const logit=p=>{p=Math.min(0.98,Math.max(0.02,p));return Math.log(p/(1-p))},kal=(k,p)=>{const c=KAL[k];return c&&p<1?1/(1+Math.exp(-(c[0]+c[1]*logit(p)))):p};
+function boxOdds(pl,B,px,deg){if(!pl||!B||!pl.boxes.length)return;const b=pl.boxes[0],cur=pl.cur;deg=deg==='M'?'M':'m';
+ if(cur!=null&&cur>0){const up=b.up,tol=0.15*(b.hi-b.lo),near=up?b.lo:b.hi,far=up?b.hi+tol:b.lo-tol,past=p=>up?cur>=p:cur<=p,dist=p=>Math.abs(Math.log(p/cur)),pb=Math.abs(Math.log(cur/px))/B.TL;
+  // Ein knappes Unterschreiten der Box-Kante (bis 15 % der Box-Höhe) zählt noch als "in der Box"
+  const r1=past(near)?{p:1,n:0}:pExt(B,up,pb,dist(near)),r2=past(far)?{p:1,n:0}:pExt(B,up,pb,dist(far));
+  if(r1&&r2){const reached=past(near),passed=past(far),reach=reached?1:kal(deg+'R'+(b.corr?'c':'t'),r1.p),beyond=passed?1:reached?kal(deg+'F',r2.p):Math.min(reach,r2.p);
+   b.odds={reach,beyond,turn:Math.max(0,reach-beyond),raw:{reach:r1.p,beyond:Math.min(r1.p,r2.p)},n:Math.max(r1.n,r2.n)||B.SW.filter(s=>s.up===up).length,reached,passed,pb,
+    back:reached&&!passed&&(up?px<b.lo:px>b.hi),ext:cur}}}
+ const n2=pl.boxes[1];if(n2&&pl.endRun>0){const near=n2.up?n2.lo:n2.hi,e=pl.endRun,dx=p=>(n2.up?1:-1)*Math.log(p/e);
+  const r1=dx(near)<=0?{p:1,n:0}:pFresh(B,n2.up,dx(near));if(r1)n2.odds={reach:kal(deg+'N'+(n2.corr?'c':'t'),r1.p),raw:{reach:r1.p},n:r1.n,cond:true}}}
+/* Empfehlung je Box aus Wahrscheinlichkeit und Lage. code: wait (warten), alarm (Alarm setzen, nicht vorher handeln), far (eher außer Reichweite),
+   active (Box aktiv, auf Bestätigung achten), thru (Box durchlaufen), real/ambi/ok/over (Zielbox). Texte in der App. */
+function advice(pl){if(!pl||!pl.boxes.length)return null;const b=pl.boxes[0],o=b.odds;if(!o)return null;let code;
+ if(b.corr)code=o.passed?'thru':o.reached?(o.beyond>=0.5?'thru-risk':'active'):o.reach>=0.6?'wait':o.reach>=0.3?'alarm':'far';
+ else code=o.passed?'over':o.reached?'ok':o.reach>=0.6?'real':o.reach>=0.3?'open':'ambi';
+ const n=pl.boxes[1],no=n&&n.odds;return{code,p:o.reached?(o.passed?null:1-o.beyond):o.reach,next:no?{code:no.reach>=0.6?'likely':no.reach>=0.3?'open':'rare',p:no.reach}:null}}
+// Typische Rücksetzer: Tiefe relativ zum vorigen Schwung (Fibonacci-Bänder), Dauer, Indikatoren am Wendepunkt
+const BANDS=[0,0.382,0.5,0.618,0.786,1,Infinity];
+const med=a=>{const s=a.filter(x=>x!=null&&isFinite(x)).sort((x,y)=>x-y);if(!s.length)return null;const m=(s.length-1)/2;return(s[Math.floor(m)]+s[Math.ceil(m)])/2};
+function profile(b,B,downAfterUp){const R=rsi(b.map(x=>x.c)),S5=sma(b.map(x=>x.c),50),L=[];
+ B.SW.forEach((s,k)=>{if(s.up===downAfterUp||s.rr==null)return;const nx=B.SW[k+1],i=s.i1;
+  L.push({rr:s.rr,bars:s.i1-s.i0,rsi:R[i],d50:S5[i]?b[i].c/S5[i]-1:null,cont:nx?(downAfterUp?nx.p1>s.p0:nx.p1<s.p0):null,t:s.t1})});
+ const bands=BANDS.slice(0,-1).map((lo,i)=>{const M=L.filter(x=>x.rr>=lo&&x.rr<BANDS[i+1]);return{lo,hi:BANDS[i+1],n:M.length,cont:M.filter(x=>x.cont).length}});
+ return{n:L.length,bands,rr:med(L.map(x=>x.rr)),bars:med(L.map(x=>x.bars)),rsi:med(L.map(x=>x.rsi)),d50:med(L.map(x=>x.d50)),contRate:L.filter(x=>x.cont!=null).length?L.filter(x=>x.cont).length/L.filter(x=>x.cont!=null).length:null,list:L}}
+// Bilanz einzelner Kerzenmuster in der eigenen Historie: Richtung stimmt nach h Kerzen?
+function candleStats(b,h){const out={},up=[];if(b.length<60)return null;
+ for(let i=30;i<b.length-h;i++){up.push(b[i+h].c>b[i].c);for(const k of candles(b.slice(i-29,i+1),[],'')){if(k.age!==0||k.dir===0)continue;const o=out[k.key]=out[k.key]||{n:0,hit:0,dir:k.dir};o.n++;if(k.dir*(b[i+h].c-b[i].c)>0)o.hit++}}
+ const bu=up.filter(Boolean).length/(up.length||1);for(const k in out)out[k].base=out[k].dir>0?bu:1-bu;return{h,S:out,n:up.length}}
+// Wo steht der laufende Tages-Schwung? Tiefe relativ zum Schwung davor (wie bei den Rücksetzern der Historie)
+function nowSwing(P,px,n){if(!P||P.length<3)return null;const E=P[P.length-1],L=P[P.length-2],R=P[P.length-3];if(!E.prov)return null;const ref=Math.abs(L.p-R.p);if(!(ref>0))return null;
+ return{up:E.type==='H',depth:Math.abs(px-L.p)/ref,max:Math.abs(E.p-L.p)/ref,start:L.p,ext:E.p,ref:R.p,bars:n-1-L.i,t0:L.t}}
+// Alles zusammen: Wahrscheinlichkeiten je Box, Empfehlung, typische Rücksetzer, Kerzen-Bilanz. Tageshistorie so lang wie vorhanden.
+function history(x,D){const o={};try{const BD=swings(D.d,x.pMaj),BH=swings(D.h,x.pMin);o.BD=BD;o.BH=BH;
+  boxOdds(x.planM,BD,x.px,'M');boxOdds(x.planm,BH,x.px,'m');o.adM=advice(x.planM);o.adm=advice(x.planm);
+  const imp=x.planM?x.planM.impUp:x.wM?x.wM.up:true;o.imp=imp;o.pr={dn:profile(D.d,BD,true),up:profile(D.d,BD,false)};
+  o.now=nowSwing(x.PM,x.px,D.d.length);o.days=D.d.length;o.from=D.d.length?D.d[0].t:null;
+  o.kD=candleStats(D.d,5);o.kH=candleStats(D.h,7)}catch(e){o.err=e.message}x.hist=o;return o}
 
 /* ---------- Kerzen-Signale ---------- */
 function candles(b,Z,tfName){const n=b.length;if(n<10)return[];const AT=atr(b),out=[];
@@ -136,8 +201,10 @@ function trendOf(cl,f,s){const a=last(ema(cl,f)),b=last(ema(cl,s)),c=last(cl);if
 
 /* ---------- Hauptanalyse ---------- */
 function analyze(D){const h=D.h,d=D.d,ch=h.map(x=>x.c),cd=d.map(x=>x.c),px=last(ch);
- const atrH=last(atr(h)),atrD=last(atr(d)),pMaj=Math.max(0.1,2.5*atrD/px),pMin=Math.max(0.025,3*atrH/px);
- const PM=zigzag(d,pMaj),Pm=zigzag(h,pMin),CM=counts(PM),Cm=counts(Pm),cM=CM.best,cm=Cm.best;
+ const atrH=last(atr(h)),atrD=last(atr(d));
+ // Schwellen: erst mit Mindestschwelle (10 % Tag, 2,5 % Stunde). Findet sich so keine Zählung (ruhige Werte), zweiter Versuch mit der reinen ATR-Schwelle.
+ const fit=(b,p0,p1)=>{let P=zigzag(b,p0),C=counts(P),p=p0;if(!C.best&&p1<p0*0.9){const P2=zigzag(b,p1),C2=counts(P2);if(C2.best){P=P2;C=C2;p=p1}}return[p,P,C]};
+ const[pMaj,PM,CM]=fit(d,Math.max(0.1,2.5*atrD/px),Math.max(0.03,2.5*atrD/px)),[pMin,Pm,Cm]=fit(h,Math.max(0.025,3*atrH/px),Math.max(0.006,3*atrH/px)),cM=CM.best,cm=Cm.best;
  const ind={rsiH:rsi(ch),rsiD:rsi(cd),e9:ema(ch,9),e21:ema(ch,21),s50:sma(cd,50),s200:sma(cd,200)};
  const s50=last(ind.s50),s200=last(ind.s200),rH=last(ind.rsiH),rD=last(ind.rsiD),e21=last(ind.e21);
  const wM=waveInfo(cM),wm=waveInfo(cm),fM=fib(PM),fm=fib(Pm),prM=proj(cM,d.length,px),prm=proj(cm,h.length,px),pd=d.length>1?d[d.length-2]:null;
@@ -153,6 +220,9 @@ function analyze(D){const h=D.h,d=D.d,ch=h.map(x=>x.c),cd=d.map(x=>x.c),px=last(
  const hs=Pm.filter(p=>p.type==='H').slice(-2),ls=Pm.filter(p=>p.type==='L').slice(-2);x.div=0;
  if(hs.length===2&&hs[1].p>hs[0].p&&ind.rsiH[hs[1].i]<ind.rsiH[hs[0].i])x.div=-1;if(ls.length===2&&ls[1].p<ls[0].p&&ind.rsiH[ls[1].i]>ind.rsiH[ls[0].i])x.div=1;
  const Pmm=zigzag(h,pMin/2);x.planM=planOf(cM,wM,Pm,px,prM);x.planm=planOf(cm,wm,Pmm,px,prm);
+ // Trendfilter: Zeigt der Plan in Richtung Tagestrend und großer Welle (bzw. SMA 200)? 1 = mit dem großen Trend, -1 = dagegen, 0 = gemischt
+ const align=(pl,big)=>{if(!pl)return;const s=pl.nextUp?1:-1;let sc=0;if(x.tf.d)sc+=x.tf.d===s?1:-1;if(big!=null)sc+=big===pl.nextUp?1:-1;pl.trend=sc>=2?1:sc<=-1?-1:0};
+ align(x.planm,wM?wM.up:null);align(x.planM,s200?px>s200:null);
  x.cH=candles(h,x.Z,'Stunde');x.cD=candles(d,x.Z,'Tag');
  x.alerts=alerts(x,D);return x}
 
@@ -171,8 +241,35 @@ function alerts(x,D){const A=[],d=D.d,cd=d.map(b=>b.c),{px,atrD,atrH,ind}=x,add=
   const lw=last(bw),rank=bw.filter(b=>b<lw).length/bw.length;if(rank<=0.1)add(2,'squeeze','Ruhe vor dem Ausbruch','Die Schwankungsbreite ist so eng wie selten in den letzten 6 Monaten. Darauf folgt oft eine kräftige Bewegung, Richtung noch offen.')}
  if(n>22){const vs=d.slice(-21,-1).map(b=>b.v||0),av=vs.reduce((a,b)=>a+b,0)/20,lv=last(d).v||0;if(av>0&&lv>2*av)add(2,'vol','Ungewöhnlich hohes Volumen',`Heute bisher ${(lv/av).toLocaleString('de-DE',{maximumFractionDigits:1})}-mal so viel wie im Schnitt. Große Marktteilnehmer sind aktiv.`)}
  if(n>2){const g=last(d).o/d[n-2].c-1;if(Math.abs(g)>Math.max(0.03,0.8*atrD/px))add(1,'gap',g>0?'Kurslücke nach oben':'Kurslücke nach unten',`Eröffnung ${(g*100).toLocaleString('de-DE',{maximumFractionDigits:1})} % gegenüber dem Vortagesschluss. Lücken werden oft später wieder geschlossen.`)}
- for(const k of[...x.cD.filter(k=>k.age<=1),...x.cH.filter(k=>k.age===0)].filter(k=>k.lvl>=2).slice(0,2))add(k.lvl,'k'+k.key+k.tf,`${k.title} (${k.tf==='Tag'?'Tageskerze':'Stundenkerze'})`,k.text);
+ // Kerzenmuster nur noch als Zusatzinfo: Im Rückblick-Test lagen sie für sich allein im Bereich des Zufalls.
+ for(const k of[...x.cD.filter(k=>k.age<=1),...x.cH.filter(k=>k.age===0)].filter(k=>k.lvl>=2).slice(0,1))add(1,'k'+k.key+k.tf,`${k.title} (${k.tf==='Tag'?'Tageskerze':'Stundenkerze'})`,k.text+' Für sich allein kein verlässliches Signal.');
  return A.sort((a,b)=>b.lvl-a.lvl)}
 
-return{sma,ema,rsi,atr,toDaily,to4h,futTimes,zigzag,LBL,analyze,last,DAY,candles};
+/* ---------- Selbsttest: Plan der Nahaufnahme rückwirkend durchspielen ----------
+   An jeder Stunde sieht die Analyse nur die Kurse bis dahin. Ereignisse: Kurs erreicht eine Kaufzone (Ziel Bestätigung bzw. nächste Zielbox)
+   oder es gibt eine Zielbox vor dem Kurs. Stop = Ungültig-Marke, Stop wird zuerst geprüft. Vergleich: zufällige Zeitpunkte, gleiche Richtung und Abstände. */
+function stInit(H,Dd){const per=new Map();H.forEach(b=>{const k=Math.floor(b.t/DAY);per.set(k,(per.get(k)||0)+1)});
+ const v=[...per.values()].sort((a,b)=>a-b),bpd=Math.max(1,Math.round(v[Math.floor(v.length/2)]||7));
+ return{H,Dd,t:Math.min(1000,H.length),bpd,N:15*bpd,ev:[],seen:new Set(),seed:12345,evals:0}}
+function stSim(H,t,up,tg,stop,N){for(let i=t+1;i<Math.min(H.length,t+1+N);i++){const b=H[i];if(up){if(b.l<=stop)return-1;if(b.h>=tg)return 1}else{if(b.h>=stop)return-1;if(b.l<=tg)return 1}}return 0}
+function stStep(S,max){const{H,Dd,N}=S,rnd=()=>{S.seed=(S.seed*1664525+1013904223)>>>0;return S.seed/4294967296};
+ const base=(up,tg,stop,px)=>{if(H.length-1000-N<20)return null;let w=0,n=0;for(let j=0;j<40;j++){const u=1000+Math.floor(rnd()*(H.length-1000-N)),e=H[u].c,rt=Math.abs(tg/px-1),rs=Math.abs(stop/px-1);
+  const r=stSim(H,u,up,up?e*(1+rt):e*(1-rt),up?e*(1-rs):e*(1+rs),N);if(r){n++;if(r>0)w++}}return n?w/n:null};
+ for(let k=0;k<max&&S.t<H.length;k++,S.t++){const t=S.t,day0=Math.floor(H[t].t/DAY)*DAY;let lo=0,hi=Dd.length;while(lo<hi){const m=(lo+hi)>>1;if(Dd[m].t<day0)lo=m+1;else hi=m}
+  const d=Dd.slice(Math.max(0,lo-399),lo),td=toDaily(H.slice(Math.max(0,t-60),t+1)).filter(x=>x.t===day0);if(td.length)d.push(td[0]);if(d.length<30)continue;
+  let a;try{a=analyze({h:H.slice(Math.max(0,t-999),t+1),d})}catch(e){continue}S.evals++;
+  const pl=a.planm,c=a.cm;if(!pl||!c||!pl.boxes.length)continue;const b0=pl.boxes[0],key=c.d+'|'+c.pts[0].t+'|'+pl.k,px=H[t].c,stop=pl.inv;
+  if(b0.corr&&pl.state==='in'&&!S.seen.has(key+'|in')){S.seen.add(key+'|in');const up=pl.nextUp;if(up?stop<px:stop>px){
+   const nb=pl.boxes[1],T1=pl.conf&&(up?pl.conf.p>px:pl.conf.p<px)?pl.conf.p:null,T2=nb?(nb.up?nb.lo:nb.hi):null;
+   for(const[nm,tg]of[['conf',T1],['next',T2!=null&&(up?T2>px:T2<px)?T2:null]]){if(tg==null)continue;
+    S.ev.push({type:nm,up,r:stSim(H,t,up,tg,stop,N),rt:Math.abs(tg/px-1),rs:Math.abs(stop/px-1),trend:pl.trend,bw:base(up,tg,stop,px),t:H[t].t})}}}
+  if(!b0.corr&&pl.state==='vor'&&!S.seen.has(key+'|tg')){S.seen.add(key+'|tg');const up=b0.up,tg=up?b0.lo:b0.hi;
+   if(up?stop<px&&tg>px:stop>px&&tg<px)S.ev.push({type:'target',up,r:stSim(H,t,up,tg,stop,N),rt:Math.abs(tg/px-1),rs:Math.abs(stop/px-1),trend:pl.trend,bw:base(up,tg,stop,px),t:H[t].t})}}
+ return S.t>=H.length}
+function stSum(S){const grp=f=>{const L=S.ev.filter(e=>f(e)&&e.r!==0),B=L.filter(e=>e.bw!=null),w=L.filter(e=>e.r>0).length;
+  return{n:L.length,hit:L.length?w/L.length:null,rand:B.length?B.reduce((x,e)=>x+e.bw,0)/B.length:null,R:L.length?L.reduce((x,e)=>x+(e.r>0?e.rt/e.rs:-1),0)/L.length:null}};
+ const out={};for(const ty of['conf','next','target']){out[ty]=grp(e=>e.type===ty);out[ty+'T']=grp(e=>e.type===ty&&e.trend===1);out[ty+'X']=grp(e=>e.type===ty&&e.trend!==1)}
+ const H=S.H;return{res:out,from:H[Math.min(1000,H.length-1)].t,to:H[H.length-1].t,evals:S.evals,days:Math.round((H.length-1000)/S.bpd)}}
+
+return{sma,ema,rsi,atr,toDaily,to4h,futTimes,zigzag,LBL,analyze,last,DAY,candles,history,swings,pExt,pFresh,BANDS,KAL,advice,stInit,stStep,stSum};
 })();
