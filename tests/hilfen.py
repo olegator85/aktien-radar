@@ -96,3 +96,8 @@ def engine(aufgabe: str, **daten) -> dict:
     if lauf.returncode:
         raise RuntimeError(f"engine_lauf.mjs: {lauf.stderr.strip()}")
     return json.loads(lauf.stdout)
+
+
+def engine_pivots(bars, pct) -> list[tuple[int, str, float, bool]]:
+    """ZigZag-Wendepunkte aus engine.js als (Index, Typ, Preis, vorläufig)."""
+    return [tuple(p) for p in engine("zigzag", bars=bars, pct=pct)["pivots"]]

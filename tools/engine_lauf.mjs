@@ -19,6 +19,9 @@ const aufgaben = {
     aus.atr14 = WR.atr(b, 14);
     return aus;
   },
+  zigzag({ bars, pct }) {
+    return { pivots: WR.zigzag(zuBars(bars), pct).map(p => [p.i, p.type, p.p, !!p.prov]) };
+  },
 };
 
 const eingabe = JSON.parse(readFileSync(0, 'utf8'));
