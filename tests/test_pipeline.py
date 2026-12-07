@@ -2,6 +2,8 @@ import json
 import re
 import shutil
 import subprocess
+import sys
+import types
 from datetime import datetime, timedelta
 from urllib.parse import parse_qs, urlsplit
 
@@ -129,14 +131,22 @@ def test_wechselkurs_wird_gemerkt_und_ersetzt(tmp_path):
     assert all(t.startswith("Kein Wechselkurs USD/EUR") for t in neu["lauf"]["fehler"].values())
 
 
-def test_umgebung_aus_den_variablen(tmp_path):
+class _FalscherClient:
+    def __init__(self, api_key=None):
+        self.api_key = api_key
+
+
+def test_umgebung_aus_den_variablen(tmp_path, monkeypatch):
+    # die Weiche hängt nicht davon ab, ob das Paket anthropic installiert ist (CI installiert nur .[dev])
+    monkeypatch.setitem(sys.modules, "anthropic", types.SimpleNamespace(Anthropic=_FalscherClient))
     u = umgebung_aus(tmp_path, {})
     assert u.kurse is None and u.news.key is None and u.ki is None and "CLAUDE_CODE_OAUTH_TOKEN" in u.ki_hinweis
     assert [a.symbol for a in u.konfig.watchlist] == SYMBOLE and u.daten == tmp_path
     assert umgebung_aus(tmp_path, {"CLAUDE_CODE_OAUTH_TOKEN": "x"}).ki.weg == "abo"
     assert umgebung_aus(tmp_path, {"ANTHROPIC_API_KEY": "x"}).ki.weg == "api"
     assert umgebung_aus(tmp_path, {"CLAUDE_CODE_OAUTH_TOKEN": "x", "ANTHROPIC_API_KEY": "x"}).ki.weg == "abo"
-    assert umgebung_aus(tmp_path, {"CLAUDE_CODE_OAUTH_TOKEN": "x", "KI_WEG": "api", "ANTHROPIC_API_KEY": "y"}).ki.weg == "api"
+    api = umgebung_aus(tmp_path, {"CLAUDE_CODE_OAUTH_TOKEN": "x", "KI_WEG": "api", "ANTHROPIC_API_KEY": "y"}).ki
+    assert api.weg == "api" and api._client.api_key == "y"
     aus = umgebung_aus(tmp_path, {"CLAUDE_CODE_OAUTH_TOKEN": "x", "KI_WEG": "aus"})
     assert aus.ki is None and "KI_WEG" in aus.ki_hinweis
     assert umgebung_aus(tmp_path, {"KI_WEG": "api"}).ki is None
@@ -144,6 +154,12 @@ def test_umgebung_aus_den_variablen(tmp_path):
         umgebung_aus(tmp_path, {"KI_WEG": "abbo"})
     td = umgebung_aus(tmp_path, {"TWELVEDATA_KEY": "a", "FINNHUB_KEY": "b"})
     assert isinstance(td.kurse, TwelveData) and td.news.key == "b"
+
+
+def test_api_ohne_paket_anthropic(tmp_path, monkeypatch):
+    monkeypatch.setitem(sys.modules, "anthropic", None)  # import anthropic → ImportError
+    u = umgebung_aus(tmp_path, {"ANTHROPIC_API_KEY": "x"})
+    assert u.ki is None and "Paket anthropic fehlt" in u.ki_hinweis
 
 
 def test_code_ist_der_commit_der_app(tmp_path):
