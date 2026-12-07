@@ -238,8 +238,8 @@ Das vollständige Schema mit Feldbeschreibungen entsteht in Aufgabe 1.9 als `sch
    - → (Trend)
    - → Basisrate über alle Tage
 
-   Hauptwert ist die genaueste Stufe mit n ≥ 30. Reicht keine, zählt die Stufe (Trend), und der Warnhinweis erscheint. Alle Stufen stehen in der Laufdatei.
-3. **Ergebnis:** Die Rendite von Schluss t bis Schluss t+h zählt als „auf“, wenn sie ≥ +X ist, und als „ab“, wenn sie ≤ −Y ist.
+   Hauptwert ist die genaueste Stufe mit n ≥ 30. Reicht keine, zählt die Stufe (Trend), und der Warnhinweis erscheint. Alle Stufen stehen in der Laufdatei. Die Basisrate zählt alle Tage, für die es Merkmale gibt (ab dem 70. Handelstag).
+3. **Ergebnis:** Die Rendite von Schluss t bis Schluss t+h zählt als „auf“, wenn sie über +X liegt, und als „ab“, wenn sie unter −Y liegt (wie in der Anforderung formuliert).
 4. **Unabhängige Fälle:** Nach einem gezählten Tag werden die nächsten h−1 Tage derselben Aktie übersprungen. `n` zählt unabhängige Fälle, `n_tage` alle passenden Tage.
 5. **95-%-Bereich:** Wilson-Intervall mit z = 1,959963984540054. Es braucht keine Zufallszahlen und ist damit deterministisch.
 6. **Kein Blick in die Zukunft:**
