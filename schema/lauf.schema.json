@@ -223,7 +223,7 @@
         "avg_gewinn": {"$ref": "#/$defs/zahl_oder_null", "description": "Durchschnittliche Rendite der Gewinner."},
         "avg_verlust": {"$ref": "#/$defs/zahl_oder_null", "description": "Durchschnittliche Rendite der Verlierer (Rendite ≤ 0)."},
         "rendite": {"type": "number", "minimum": -1, "description": "Gesamtrendite, Gewinne wieder angelegt."},
-        "max_drawdown": {"$ref": "#/$defs/anteil", "description": "Größter Rückgang der Kapitalkurve (nach jedem Trade) von ihrem Höchststand."},
+        "max_drawdown": {"$ref": "#/$defs/anteil", "description": "Größter Rückgang des Kapitals von seinem Höchststand, gemessen zu jedem Tagesschluss: eine offene Position zählt zum Schlusskurs, die Einstiegskosten sind schon abgezogen."},
         "liste": {"type": "array", "items": {"$ref": "#/$defs/trade"}}
       }
     },

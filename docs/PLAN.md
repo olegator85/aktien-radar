@@ -263,6 +263,7 @@ Umgesetzt in 1.9, über diesen Entwurf hinaus: je Aktie `name` und `hinweise`, `
    - Ein neues Signal zählt, wenn keine Position offen ist oder die offene am Schluss desselben Tages endet.
    - Einstieg = Eröffnung(t+1) × (1 + s), Ausstieg = Schluss(t+h) × (1 − s). Rendite = Ausstieg / Einstieg − 1 − 2 × Gebühr / Positionsgröße.
    - s ist die Slippage je Seite. Eine vorläufige Kerze ist nie Teil des Backtests.
+   - Der maximale Drawdown wird zu jedem Tagesschluss gemessen: eine offene Position zählt zum Schlusskurs, die Einstiegskosten sind schon abgezogen. So ist er mit „Kaufen und Halten“ vergleichbar.
    - Walk-forward: 250 Tage Anlauf. Danach wird alle 21 Tage neu geschätzt, nur mit Fällen, deren Ergebnis zu diesem Zeitpunkt feststand.
    - Zum Vergleich gibt es zwei Rechnungen: „Rückblick mit Vorwissen“ (In-Sample, Schätzung über alle Daten) und „Kaufen und Halten“ im selben Zeitraum.
 
@@ -363,7 +364,7 @@ def test_unbekannter_schluessel_ist_fehler(tmp_path): ...  # ValueError nennt de
 ```
 - [ ] **Schritt 2:** `pytest tests/test_bars.py tests/test_konfig.py -q` muss fehlschlagen (Module fehlen).
 - [ ] **Schritt 3: Umsetzen**
-  - Kurssprung-Grenze: |Schluss/Vorschluss − 1| > 60 %.
+  - Kurssprung: Eröffnung oder Schluss unter dem 0,6-Fachen oder über dem 1/0,6-Fachen des Vortagesschlusses. Das fängt Splits ab 2:1 und Umkehrsplits ab 1:2; kleinere Splits (3:2) erkennt der Abgleich der Überlappung in 2.1. Liegt ein Sprung in den letzten 250 Handelstagen, steht er zusätzlich als „Datenwarnung“ bei der Ampel.
   - Werte in `config/morgen.json` wie in Abschnitt 2.
   - `tests.yml` startet bei jedem Push `pip install -e .[dev]` und `pytest -q` mit Python 3.12 und Node 22.
 - [ ] **Schritt 4:** Die Tests laufen grün.
@@ -658,7 +659,7 @@ Diese Aufgaben werden nach den Entscheidungen E1/E2 genauso detailliert ausgearb
 
 | Nr. | Aufgabe | Dateien | Schnittstelle | Tests (ohne Netz, mit nachgebauten Antworten) |
 |---|---|---|---|---|
-| **2.1** | **Kursabruf und Cache** | `morgen/daten/twelvedata.py`, `morgen/daten/cache.py` | `TwelveData(key, http, schlafen)` mit `tageskerzen(symbol, ab)`, `stundenkerzen(symbol, anzahl=1000)`, `kurs(symbol)` und `wechselkurs("USD/EUR")`; `aktualisiere(symbol, ordner, quelle, heute_ny) -> list[Bar]` | lädt nur ab dem letzten Tag − 5 (Überlappung für Korrekturen); speichert den laufenden Tag nie; schneidet ab `ab_datum` und nach 10 Jahren ab; drosselt auf 8 Abrufe pro Minute |
+| **2.1** | **Kursabruf und Cache** | `morgen/daten/twelvedata.py`, `morgen/daten/cache.py` | `TwelveData(key, http, schlafen)` mit `tageskerzen(symbol, ab)`, `stundenkerzen(symbol, anzahl=1000)`, `kurs(symbol)` und `wechselkurs("USD/EUR")`; `aktualisiere(symbol, ordner, quelle, heute_ny) -> list[Bar]` | lädt nur ab dem letzten Tag − 5 (Überlappung für Korrekturen); weichen die Überlappungstage um einen festen Faktor vom Cache ab (Split rückwirkend angepasst), lädt es die ganze Historie neu und warnt; speichert den laufenden Tag nie; schneidet ab `ab_datum` und nach 10 Jahren ab; drosselt auf 8 Abrufe pro Minute |
 | **2.2** | **Handelszeit und vorläufige Kerze** | `morgen/daten/kalender.py`, `config/boersenfeiertage.json` (NYSE-Liste 2026/2027) | `us_markt_offen(jetzt_utc, feiertage) -> bool`, `vorlaeufige_kerze(kurs) -> Bar` | Zeitumstellungswochen im März und Oktober/November, Thanksgiving, Wochenende |
 | **2.3** | **News und Termine** | `morgen/daten/finnhub.py` | `news(symbol, tage=7, max=8)`, `termine(symbol, tage=90)` | ohne Schlüssel leer mit Hinweis |
 | **2.4** | **KI-Schicht** | `morgen/ki/schema.py` (Pydantic-Modell `KiBewertung`), `prompt.py`, `claude_code.py` (Abo, E5), `claude_api.py` (API-Schlüssel), `waechter.py` | `bewerte(aktie_kern, ki_eingaben, k, aufrufer, cache_ordner) -> KiErgebnis`; `aufrufer` ist `ClaudeCodeAufruf` oder `ApiAufruf`, beide mit `frage(system: str, eingabe: str, schema: dict) -> dict` | nachgebauter Aufrufer: Schema gültig; Exit-Code ≠ 0, Ablehnung und Abbruch werden zu `KiFehler`; Anmeldefehler → „Abo-Anmeldung abgelaufen oder ungültig“; der Claude-Code-Aufruf gibt kein Werkzeug frei; Cache-Treffer ohne Aufruf; Kosten nur beim API-Weg aus `usage` (Opus 5.5: 4 $/20 $ je Mio. Token, Cache-Lesen 0,20 $); Zahlen-Wächter |
@@ -711,7 +712,7 @@ Diese Aufgaben werden nach den Entscheidungen E1/E2 genauso detailliert ausgearb
 - Schritte:
   - Daten-Repo auschecken
   - öffentliches App-Repo nach `app/` auschecken
-  - Python 3.12 einrichten und `pip install ./app[ki]` ausführen
+  - Python 3.12 einrichten und `pip install -e ./app[ki]` (editierbar: das Paket findet `engine.js`, `tools/` und `config/` im Quellordner) ausführen
   - bei E5 Claude Code installieren (`npm install -g @anthropic-ai/claude-code`)
   - die Schritte **„Daten laden“, „Rechnen“, „KI-Auswertung“ und „Speichern“**, jeweils mit `python -m morgen schritt …`
   - Commit und Push

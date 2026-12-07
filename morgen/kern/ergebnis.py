@@ -13,13 +13,17 @@ from morgen.config import Aktie, Konfig, konfig_hash
 from morgen.elliott import elliott
 from morgen.kern.ampel import ampel
 from morgen.kern.backtest import backtest
-from morgen.kern.bars import Bar, ist_iso_datum, pruefe
+from morgen.kern.bars import Bar, ist_iso_datum, pruefe, sprung_text, spruenge
 from morgen.kern.indikatoren import atr, ema, rsi, sma, volumentrend
 from morgen.kern.setup import merkmale
 from morgen.kern.swings import fibonacci
 from morgen.kern.wahrscheinlichkeit import wahrscheinlichkeiten
 
 KERN_VERSION = "1.0.0"
+
+#: Ein Kurssprung in den letzten so vielen Handelstagen verfälscht die heutigen Indikatoren und
+#: Merkmale (SMA200, Trend). Er steht deshalb auch bei der Ampel, nicht nur in den Datenwarnungen.
+SPRUNG_FENSTER = 250
 
 
 def _gerundet(x):
@@ -82,6 +86,9 @@ def analysiere_aktie(aktie: Aktie, tage: list[Bar], stunden: list[Bar] | None, u
     w_ampel = next(x for x in w if x["horizont"] == k.ampel.horizont)
     atr14 = atr(tage)[-1]
     elliott_ergebnis, hinweis = elliott(tage, stunden)
+    ampel_ergebnis = ampel(w_ampel, heute["trend"] if heute else None, k)
+    ampel_ergebnis["gruende"] += [f"Datenwarnung: {sprung_text(tage[i].datum, aenderung)}"
+                                  for i, aenderung in spruenge(tage) if i >= len(tage) - SPRUNG_FENSTER]
     return {
         "name": aktie.name,
         "daten": {"von": tage[0].datum, "bis": letzte.datum, "kerzen": len(tage), "stunden": len(stunden or []),
@@ -100,7 +107,7 @@ def analysiere_aktie(aktie: Aktie, tage: list[Bar], stunden: list[Bar] | None, u
         "wahrscheinlichkeiten": w,
         "backtest": backtest(tage, m, k),
         "elliott": elliott_ergebnis,
-        "ampel": ampel(w_ampel, heute["trend"] if heute else None, k),
+        "ampel": ampel_ergebnis,
         "hinweise": [hinweis] if hinweis else [],
     }
 

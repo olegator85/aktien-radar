@@ -6,8 +6,9 @@ import re
 from dataclasses import dataclass
 from datetime import date
 
-#: Ab dieser Tagesänderung des Schlusskurses (Betrag) gibt es eine Warnung.
-SPRUNG_GRENZE = 0.60
+#: Kurssprung, wenn Eröffnung oder Schluss unter dem 0,6-Fachen oder über dem 1/0,6-Fachen des
+#: Vortagesschlusses liegt (−40 % / +66,7 %). Das fängt Splits ab 2:1 und Umkehrsplits ab 1:2.
+SPRUNG_FAKTOR = 0.60
 
 _ISO_DATUM = re.compile(r"\d{4}-\d{2}-\d{2}")
 
@@ -40,6 +41,27 @@ def _prozent(anteil: float) -> str:
     return f"{anteil * 100:+.1f}".replace(".", ",") + " %"
 
 
+def sprung_text(datum: str, aenderung: float) -> str:
+    """Warnung zu einem Kurssprung, z. B. „Kurssprung -50,0 % am 2024-01-03: …“."""
+    return f"Kurssprung {_prozent(aenderung)} am {datum}: möglicher Split oder Datenfehler"
+
+
+def spruenge(bars: list[Bar]) -> list[tuple[int, float]]:
+    """(Index, Änderung) für jeden Tag mit Kurssprung gegenüber dem Vortagesschluss.
+
+    Verglichen werden Eröffnung und Schluss; gemeldet wird die stärkere Abweichung im Verhältnis.
+    Setzt positive Kurse voraus (siehe `pruefe`).
+    """
+    grenze = -math.log(SPRUNG_FAKTOR)
+    aus = []
+    for i in range(1, len(bars)):
+        vorher = bars[i - 1].c
+        verhaeltnis = max(bars[i].o / vorher, bars[i].c / vorher, key=lambda x: abs(math.log(x)))
+        if abs(math.log(verhaeltnis)) > grenze:
+            aus.append((i, verhaeltnis - 1))
+    return aus
+
+
 def pruefe(bars: list[Bar]) -> list[str]:
     """Prüft eine Kerzenreihe.
 
@@ -67,7 +89,5 @@ def pruefe(bars: list[Bar]) -> list[str]:
                 raise ValueError(f"Der Tag {b.datum} ist doppelt")
             if b.datum < vorher.datum:
                 raise ValueError(f"Tage nicht aufsteigend: {b.datum} nach {vorher.datum}")
-            sprung = b.c / vorher.c - 1
-            if abs(sprung) > SPRUNG_GRENZE:
-                warnungen.append(f"Kurssprung {_prozent(sprung)} am {b.datum}: möglicher Split oder Datenfehler")
+    warnungen.extend(sprung_text(bars[i].datum, aenderung) for i, aenderung in spruenge(bars))
     return warnungen

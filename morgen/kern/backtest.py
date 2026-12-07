@@ -24,38 +24,44 @@ def max_drawdown(kurve: list[float]) -> float:
 
 
 def simuliere(bars: list[Bar], signale: list[str | None], h: int, kosten: KostenKonfig) -> dict:
-    """Spielt die Signale durch. Kennzahlen über abgeschlossene Trades; die Kapitalkurve
-    (für Rendite und Drawdown) wird nach jedem Trade fortgeschrieben, Gewinne werden wieder angelegt."""
+    """Spielt die Signale durch. Kennzahlen über abgeschlossene Trades, Gewinne werden wieder angelegt.
+
+    Die Rendite ergibt sich aus dem Kapital nach jedem Trade. Der Drawdown wird zu jedem Tagesschluss
+    gemessen: während eines Trades zählt die Position zum Schlusskurs (Einstiegskosten schon abgezogen),
+    dazwischen bleibt das Kapital stehen.
+    """
     n = letzter_endgueltiger(bars) + 1
     s = kosten.slippage_je_seite
     gebuehren = 2 * kosten.gebuehr_eur_je_order / kosten.positionsgroesse_eur
     liste: list[dict] = []
+    kapital, werte = 1.0, [1.0]
     frei_ab = 0
     for t in range(min(n, len(signale))):
         if signale[t] != "gruen" or t < frei_ab or t + h > n - 1:
             continue
         einstieg = bars[t + 1].o * (1 + s)
         ausstieg = bars[t + h].c * (1 - s)
+        rendite = ausstieg / einstieg - 1 - gebuehren
+        werte.extend(kapital * (bars[d].c / einstieg - gebuehren / 2) for d in range(t + 1, t + h))
+        kapital *= 1 + rendite
+        werte.append(kapital)
         liste.append({
             "signal_datum": bars[t].datum,
             "einstieg_datum": bars[t + 1].datum, "einstieg": einstieg,
             "ausstieg_datum": bars[t + h].datum, "ausstieg": ausstieg,
-            "rendite": ausstieg / einstieg - 1 - gebuehren,
+            "rendite": rendite,
         })
         frei_ab = t + h
     renditen = [x["rendite"] for x in liste]
     gewinne = [r for r in renditen if r > 0]
     verluste = [r for r in renditen if r <= 0]
-    kurve = [1.0]
-    for r in renditen:
-        kurve.append(kurve[-1] * (1 + r))
     return {
         "trades": len(liste),
         "trefferquote": len(gewinne) / len(liste) if liste else None,
         "avg_gewinn": sum(gewinne) / len(gewinne) if gewinne else None,
         "avg_verlust": sum(verluste) / len(verluste) if verluste else None,
-        "rendite": kurve[-1] - 1,
-        "max_drawdown": max_drawdown(kurve),
+        "rendite": kapital - 1,
+        "max_drawdown": max_drawdown(werte),
         "liste": liste,
     }
 

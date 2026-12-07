@@ -2,7 +2,7 @@ import math
 
 import pytest
 
-from hilfen import KONFIG, bar, flach, reihe, signale_an, steigende_reihe, verfaelscht
+from hilfen import KONFIG, bar, flach, handelstage, reihe, signale_an, steigende_reihe, verfaelscht
 from morgen.kern.backtest import backtest, max_drawdown, signale_walk_forward, simuliere
 from morgen.kern.setup import merkmale
 
@@ -48,7 +48,18 @@ def test_kennzahlen_bei_stetigem_anstieg():
     assert r["trades"] == 3 and r["trefferquote"] == 1.0 and r["avg_verlust"] is None
     assert r["avg_gewinn"] == pytest.approx(sum(renditen) / 3)
     assert r["rendite"] == pytest.approx(math.prod(1 + x for x in renditen) - 1)
-    assert r["max_drawdown"] == 0.0
+    # einziger Rückgang: die Kosten am Einstiegstag (Slippage und eine Gebühr)
+    s, g = K.slippage_je_seite, K.gebuehr_eur_je_order / K.positionsgroesse_eur
+    assert r["max_drawdown"] == pytest.approx(1 - (1 / (1 + s) - g))
+
+
+def test_drawdown_auch_innerhalb_eines_trades():  # Review I1: Tagesschlüsse zählen, nicht nur das Trade-Ende
+    preise = [100] * 5 + [70] * 3 + [102] * 5
+    b = [bar(d, p) for d, p in zip(handelstage(len(preise)), preise)]
+    r = simuliere(b, signale_an(len(b), 0), h=10, kosten=K)
+    s, g = K.slippage_je_seite, K.gebuehr_eur_je_order / K.positionsgroesse_eur
+    assert r["trades"] == 1 and r["rendite"] > 0
+    assert r["max_drawdown"] == pytest.approx(1 - (70 / (100 * (1 + s)) - g))
 
 
 def test_ohne_signale_keine_trades():

@@ -52,8 +52,16 @@ def test_elliott_ohne_tageskerzen():
     assert elliott([], None) == (None, "Keine Tageskerzen für die Elliott-Zählung")
 
 
-def test_elliott_fehler_wird_zum_hinweis(monkeypatch):  # der Hinweis nennt die Fehlerzeile, nicht die Node-Version
+def test_elliott_fehler_wird_zum_hinweis(monkeypatch, tmp_path):  # der Hinweis nennt die Fehlerzeile, nicht die Node-Version
     node_pflicht()
-    monkeypatch.setattr(elliott_modul, "SKRIPT", elliott_modul.SKRIPT.with_name("fehlt.mjs"))
+    skript = tmp_path / "kaputt.mjs"
+    skript.write_text("throw new Error('kaputt');\n", encoding="utf-8")
+    monkeypatch.setattr(elliott_modul, "SKRIPT", skript)
     e, hinweis = elliott(TAGE, None)
-    assert e is None and hinweis.startswith("Elliott-Zählung fehlgeschlagen: Error: Cannot find module")
+    assert e is None and hinweis == "Elliott-Zählung fehlgeschlagen: Error: kaputt"
+
+
+def test_fehlende_bruecke_wird_klar_benannt(monkeypatch, tmp_path):  # Review I3: Paket nicht aus dem Quellordner
+    monkeypatch.setattr(elliott_modul, "SKRIPT", tmp_path / "tools" / "engine_lauf.mjs")
+    e, hinweis = elliott(TAGE, None)
+    assert e is None and "engine_lauf.mjs fehlt" in hinweis and "pip install -e" in hinweis

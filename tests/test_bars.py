@@ -29,6 +29,16 @@ def test_anstieg_ueber_60_prozent_wird_gemeldet():
         ["Kurssprung +150,0 % am 2024-01-03: möglicher Split oder Datenfehler"]
 
 
+@pytest.mark.parametrize("o, c, text", [(50, 50, "-50,0 %"), (50, 95, "-50,0 %"), (200, 200, "+100,0 %")])
+def test_split_2_zu_1_und_umkehrsplit_werden_gemeldet(o, c, text):  # Review I2: auch die Eröffnung zählt
+    assert pruefe([bar("2024-01-02", 100), bar("2024-01-03", c, o=o, h=max(o, c), l=min(o, c))]) == \
+        [f"Kurssprung {text} am 2024-01-03: möglicher Split oder Datenfehler"]
+
+
+def test_grosse_bewegung_unter_der_grenze_ist_keine_warnung():  # Faktor 0,6 in beide Richtungen
+    assert pruefe([bar("2024-01-02", 100), bar("2024-01-03", 61), bar("2024-01-04", 100)]) == []
+
+
 def test_normaler_tag_ist_keine_warnung():
     assert pruefe([bar("2024-01-02", 10), bar("2024-01-03", 15)]) == []
 

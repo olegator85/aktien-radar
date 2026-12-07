@@ -95,6 +95,24 @@ def test_kerzen_vor_dem_startdatum_werden_gemeldet(K):  # Testreihen beginnen 20
     assert any("Startdatum 2021-08-25" in w for w in K["aktien"]["RKLB"]["daten"]["warnungen"])
 
 
+def _halbiert_ab(bars, i):
+    """Simuliert einen 2:1-Split in nicht angepassten Daten: ab Index i alle Preise halbiert."""
+    return bars[:i] + [dataclasses.replace(b, o=b.o / 2, h=b.h / 2, l=b.l / 2, c=b.c / 2) for b in bars[i:]]
+
+
+def test_kurssprung_im_letzten_jahr_steht_bei_der_ampel():  # Review I2
+    B = _halbiert_ab(reihe(300, 1), 290)
+    a = analysiere_aktie(KONFIG.watchlist[0], B, None, 0.86, KONFIG)
+    assert any(g.startswith("Datenwarnung: Kurssprung") and B[290].datum in g for g in a["ampel"]["gruende"])
+
+
+def test_alter_kurssprung_nur_bei_den_datenwarnungen():
+    B = _halbiert_ab(reihe(600, 1), 100)
+    a = analysiere_aktie(KONFIG.watchlist[0], B, None, 0.86, KONFIG)
+    assert any(w.startswith("Kurssprung") and B[100].datum in w for w in a["daten"]["warnungen"])
+    assert not any("Kurssprung" in g for g in a["ampel"]["gruende"])
+
+
 def test_vorlaeufige_kerze_ist_gekennzeichnet():
     B = reihe(600, 1) + [bar("2026-12-08", 60.0, vorlaeufig=True)]
     a = analysiere_aktie(KONFIG.watchlist[0], B, None, 0.86, KONFIG)

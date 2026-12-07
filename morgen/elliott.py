@@ -33,6 +33,9 @@ def elliott(tage: list[Bar], stunden: list[Bar] | None) -> tuple[dict | None, st
     """Rückgabe (Ergebnis, Hinweis). Ergebnis None heißt: keine Zählung, der Hinweis sagt warum."""
     if not tage:
         return None, "Keine Tageskerzen für die Elliott-Zählung"
+    if not SKRIPT.is_file():  # z. B. Paket nicht editierbar installiert: die Brücke liegt im Quellordner
+        return None, (f"Elliott-Zählung nicht möglich: {SKRIPT.name} fehlt neben dem Paket "
+                      "(aus dem Quellordner installieren: pip install -e)")
     stunden = stunden or None  # eine leere Liste zählt wie keine Stundenkerzen
     node = shutil.which("node")
     if node is None:
