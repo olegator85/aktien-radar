@@ -1,6 +1,6 @@
 # Morgenanalyse – Plan
 
-Stand: 07.12.2026 · Status: **E1–E5 entschieden wie empfohlen (07.12.2026)**, Umsetzung von Phase 1 auf dem Zweig `morgenanalyse` · Anforderungen im Wortlaut: Anhang A
+Stand: 07.12.2026 · Status: **E1–E5 entschieden wie empfohlen (07.12.2026)**, Phase 1 umgesetzt und geprüft auf dem Zweig `morgenanalyse` (wartet auf Abnahme, offene Punkte am Ende von Abschnitt 7) · Anforderungen im Wortlaut: Anhang A
 
 > Für die Umsetzung, auch durch einen KI-Agenten: Phasen nacheinander, Aufgaben der Reihe nach, jede Aufgabe testgetrieben (erst der Test, dann der Code) und mit eigenem Commit. Nach jeder Phase prüft der Nutzer das Ergebnis, bevor die nächste beginnt. Schritte als Checkboxen (`- [ ]`).
 
@@ -650,6 +650,28 @@ def test_eur_umrechnung():
   - Ich lasse den Rechenkern lokal auf echten Kursen von RKLB und QBTS laufen. Die Daten werden nicht eingecheckt.
   - Du bekommst die Zahlen und Backtest-Kennzahlen als kurze Übersicht.
   - Erst nach deinem OK geht es mit Phase 2 weiter.
+
+---
+
+### Offene Punkte aus Phase 1 (Abschlussprüfung)
+
+Für Phase 2 und 3 zu erledigen:
+- **2.1:** Stundenkerzen prüfen (Format `JJJJ-MM-TTThh:mm:ssZ` in UTC, aufsteigend, Kurse positiv); bei Fehlern die Stunden verwerfen, mit Hinweis. Den Überlappungs-Abgleich für rückwirkend angepasste Splits umsetzen.
+- **2.2:** Die vorläufige Kerze so bauen, dass `pruefe` sie annimmt (Hoch ≥ Eröffnung und Schluss, Tief ≤ beide). Das Teilvolumen hochrechnen oder für den Volumentrend weglassen.
+- **2.4:** Den KI-Cache über den Kern-Block der Aktie schlüsseln, nicht über `eingabe_hash`. Der deckt `engine.js` nicht ab.
+- **2.5/2.6:** Läufe, in denen die Elliott-Zählung ausfiel, als „teilweise“ markieren.
+- **Phase 3:** Bei wenigen Trades im Backtest eine Warnung zeigen.
+
+Kleinere Punkte, noch nicht behoben:
+- Fibonacci nutzt nur die erste Swing-Schwelle der App; negative Kursziele bei tiefen Abwärts-Swings.
+- Die Box-Chancen von `engine.js` zählen die vorläufige Kerze mit, wie in der App.
+- Schema: `rendite ≥ −1` kann nach Gebühren knapp verletzt werden.
+- Isolation je Aktie fängt nur `ValueError`.
+- `ab_datum` wird zu locker geprüft.
+- CSV mit BOM.
+- Das Zehn-Jahres-Fenster zählt die vorläufige Kerze mit.
+- Der Test zur vorläufigen Kerze vergleicht nur die Basis.
+- Kleinigkeiten in Texten und Kommandozeile.
 
 ---
 
