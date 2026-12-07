@@ -6,7 +6,7 @@ import json
 import os
 import shutil
 import subprocess
-from datetime import date, timedelta
+from datetime import date, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -119,3 +119,73 @@ def engine(aufgabe: str, **daten) -> dict:
 def engine_pivots(bars, pct) -> list[tuple[int, str, float, bool]]:
     """ZigZag-Wendepunkte aus engine.js als (Index, Typ, Preis, vorläufig)."""
     return [tuple(p) for p in engine("zigzag", bars=bars, pct=pct)["pivots"]]
+
+
+# ---------- Phase 2: Datenquellen ohne Netz ----------
+
+UTC = timezone.utc
+
+
+def td_json(bars: list[Bar], intervall: str = "1day") -> bytes:
+    """Antwort von Twelve Data `time_series`: Zahlen als Text, aufsteigend, Stunden als `JJJJ-MM-TT hh:mm:ss`."""
+    def zeit(datum: str) -> str:
+        return datum if intervall == "1day" else datum.replace("T", " ").rstrip("Z")
+    werte = [{"datetime": zeit(b.datum), "open": repr(b.o), "high": repr(b.h), "low": repr(b.l),
+              "close": repr(b.c), "volume": repr(b.v)} for b in bars]
+    meta = {"symbol": "TEST", "interval": intervall, "currency": "USD", "exchange_timezone": "America/New_York",
+            "exchange": "NASDAQ", "mic_code": "XNGS", "type": "Common Stock"}
+    return json.dumps({"meta": meta, "values": werte, "status": "ok"}).encode("utf-8")
+
+
+class FalschesNetz:
+    """Ersatz für `hole`: gibt die Antworten der Reihe nach zurück, die letzte immer wieder.
+
+    Eine Antwort ist `(status, inhalt)` oder eine Ausnahme, die geworfen wird. `urls` und `koepfe` merken sich die Anfragen.
+    """
+
+    def __init__(self, *antworten):
+        self.antworten, self.urls, self.koepfe = list(antworten), [], []
+
+    def __call__(self, url, kopf=None, zeitlimit=30):
+        self.urls.append(url)
+        self.koepfe.append(kopf or {})
+        antwort = self.antworten.pop(0) if len(self.antworten) > 1 else self.antworten[0]
+        if isinstance(antwort, Exception):
+            raise antwort
+        return antwort
+
+
+class FalscheKurse:
+    """Ersatz für TwelveData ohne Netz. `fehler` ordnet einem Symbol (oder „*“ für alle) eine Ausnahme zu."""
+
+    def __init__(self, tage, stunden=None, kurse=None, usd_eur=0.86, fehler=None, fx_datum=None):
+        self.tage, self.stunden, self.kurse = tage, stunden or {}, kurse or {}
+        self.usd_eur, self.fehler, self.aufrufe = usd_eur, fehler or {}, []
+        self.fx_datum = fx_datum or max((b[-1].datum for b in tage.values() if b), default="2026-12-07")
+
+    def _abruf(self, art, symbol, *rest):
+        self.aufrufe.append((art, symbol, *rest))
+        fehler = self.fehler.get(symbol, self.fehler.get("*"))
+        if fehler is not None:
+            raise fehler
+
+    def tageskerzen(self, symbol, ab):
+        self._abruf("tageskerzen", symbol, ab)
+        return [b for b in self.tage.get(symbol, []) if b.datum >= ab]
+
+    def stundenkerzen(self, symbol, anzahl=1000):
+        self._abruf("stundenkerzen", symbol)
+        return list(self.stunden.get(symbol, []))[-anzahl:]
+
+    def kurs(self, symbol):
+        from morgen.daten.twelvedata import DatenFehler
+        self._abruf("kurs", symbol)
+        if symbol not in self.kurse:
+            raise DatenFehler(f"{symbol}: kein Kurs")
+        return self.kurse[symbol]
+
+    def wechselkurs(self, paar="USD/EUR"):
+        self._abruf("wechselkurs", paar)
+        if isinstance(self.usd_eur, Exception):
+            raise self.usd_eur
+        return self.usd_eur, self.fx_datum
