@@ -51,36 +51,43 @@ function waveInfo(c){if(!c)return null;const v=c.pts.map(x=>x.p),n=c.n,lp=c.pts[
  return{k,run:RUN[k],long:RUNL[k],next:NEXT[k],inv,up,trend:impUp?'aufwärts':'abwärts',start:c.pts[0],seq:c.pts.slice(1).map((p,i)=>LBL[i+1]+(p.prov?'?':'')).join('-')}}
 const PNOTE={2:'61,8 % Rücklauf von Welle 1',3:'1,618 × Welle 1',4:'38,2 % Rücklauf von Welle 3',5:'Welle 5 = Welle 1',6:'38,2 % Rücklauf des Impulses',7:'61,8 % Erholung von A',8:'C = A'};
 const DURF={2:0.7,3:1.4,4:0.8,5:1,6:1,7:0.6,8:1};
-/* Wellenlängen zählen prozentual: Gerechnet wird mit dem Logarithmus des Kurses. In Dollar ergäbe das 1,618- bis 2-Fache einer großen
-   Welle (etwa −38 %) Ziele nahe null oder darunter, und Auf- und Abwärtswellen wären nicht spiegelbildlich. */
-function proj(c,len,px){if(!c)return[];const d=c.d,v=c.pts.map(x=>Math.log(x.p)),I=c.pts.map(x=>x.i),lp=c.pts[c.n];let m=c.n,cur=null;
+/* Wellenlängen: Rückläufe (Kauf- und Verkaufszonen, Welle B, Welle C) klassisch in Dollar, wie jedes Fibonacci-Werkzeug.
+   Nur die Ziele der Trendwellen 3 und 5 nach unten werden prozentual gemessen: In Dollar ergäbe das 1,618- bis 2-Fache einer großen
+   Abwärtswelle (etwa −38 %) Ziele nahe null oder darunter. */
+const fRet=(a,b,f)=>b-f*(b-a);                                  // Rücklauf um f der Strecke a→b, vom Ende b aus
+const fLin=(p,a,b,f,s)=>p+s*f*Math.abs(b-a);                     // f × Strecke a→b ab p in Richtung s, in Dollar
+const fZiel=(p,a,b,f,s)=>s>0?fLin(p,a,b,f,s):p*Math.exp(-f*Math.abs(Math.log(b/a)));  // Ziel einer Trendwelle: nach unten prozentual
+const PROZ=', prozentual gemessen';
+function proj(c,len,px){if(!c)return[];const d=c.d,v=c.pts.map(x=>x.p),I=c.pts.map(x=>x.i),lp=c.pts[c.n];let m=c.n,cur=null;
  const ds=[];for(let k=1;k<=c.n;k++)if(!(k===c.n&&lp.prov))ds.push(I[k]-I[k-1]);const avg=ds.length?ds.reduce((a,b)=>a+b,0)/ds.length:10;
- if(lp.prov){cur=Math.log(lp.p);m--;v.length=m+1;I.length=m+1}
- const L=(a,b)=>Math.abs(v[b]-v[a]),upw=j=>(j%2===1)===(d>0),out=[];
+ if(lp.prov){cur=lp.p;m--;v.length=m+1;I.length=m+1}
+ const upw=j=>(j%2===1)===(d>0),out=[];
  for(let j=m+1;j<=8&&out.length<3;j++){let t,note=PNOTE[j];
-  if(j===2)t=v[1]-d*0.618*L(0,1);else if(j===3)t=v[2]+d*1.618*L(0,1);else if(j===4){t=v[3]-d*0.382*L(2,3);if(d*(t-v[1])<=0)t=v[1]+d*0.05*L(0,1)}
-  else if(j===5)t=v[4]+d*L(0,1);else if(j===6)t=v[5]-d*0.382*Math.abs(v[5]-v[0]);else if(j===7)t=v[6]+d*0.618*L(5,6);else if(j===8)t=v[7]-d*L(5,6);else break;
-  if(!out.length&&cur!=null){const sg=upw(j)?1:-1;if(sg*(cur-t)>=0){const t2=v[2]+d*2.618*L(0,1);if(j===3&&sg*(cur-t2)<0){t=t2;note='2,618 × Welle 1 (verlängerte Welle 3)'}else{t=cur;note='läuft, aktuelles Extrem'}}}
-  if(!out.length&&cur==null&&px>0){const sg=upw(j)?1:-1;if(sg*(Math.log(px)-t)>=0)note+=', Kurs schon darüber hinaus'}
-  const idx=Math.max(len,I[j-1]+Math.max(1,Math.round(avg*DURF[j])));v[j]=t;I[j]=idx;out.push({j,lbl:LBL[j],p:Math.exp(t),i:idx,up:upw(j),note})}
+  if(j===2)t=fRet(v[0],v[1],0.618);else if(j===3)t=fZiel(v[2],v[0],v[1],1.618,d);else if(j===4){t=fRet(v[2],v[3],0.382);if(d*(t-v[1])<=0)t=v[1]+d*0.05*Math.abs(v[1]-v[0])}
+  else if(j===5)t=fZiel(v[4],v[0],v[1],1,d);else if(j===6)t=fRet(v[0],v[5],0.382);else if(j===7)t=fRet(v[5],v[6],0.618);else if(j===8)t=fLin(v[7],v[5],v[6],1,-d);else break;
+  if(!out.length&&cur!=null){const sg=upw(j)?1:-1;if(sg*(cur-t)>=0){const t2=fZiel(v[2],v[0],v[1],2.618,d);if(j===3&&sg*(cur-t2)<0){t=t2;note='2,618 × Welle 1 (verlängerte Welle 3)'}else{t=cur;note='läuft, aktuelles Extrem'}}}
+  if(!out.length&&cur==null&&px!=null){const sg=upw(j)?1:-1;if(sg*(px-t)>=0)note+=', Kurs schon darüber hinaus'}
+  if((j===3||j===5)&&d<0&&t!==cur)note+=PROZ;
+  const idx=Math.max(len,I[j-1]+Math.max(1,Math.round(avg*DURF[j])));v[j]=t;I[j]=idx;out.push({j,lbl:LBL[j],p:t,i:idx,up:upw(j),note})}
  return out}
 const FR=[0.236,0.382,0.5,0.618,0.786],FX=[1.272,1.618];
 function fib(P){const m=P.length;if(m<2)return null;const a=P[m-2],b=P[m-1],r=b.p-a.p;return{a,b,ret:FR.map(f=>({f,p:b.p-r*f})),ext:FX.map(f=>({f,p:a.p+r*f}))}}
 const pc=f=>(f*100).toLocaleString('de-DE',{maximumFractionDigits:1})+' %';
 
 /* ---------- Plan im Stil "Kaufzone / Zielbox" ---------- */
-// Box, in der Welle j wahrscheinlich endet. v: bekannte Wellenpunkte 0..j-1, d: Richtung des Impulses. Längen prozentual wie bei proj().
+// Box, in der Welle j wahrscheinlich endet. v: bekannte Wellenpunkte 0..j-1, d: Richtung des Impulses. Längen wie bei proj().
 const BOXN={2:'50–78,6 % Rücklauf von Welle 1',3:'1,618–2 × Welle 1',4:'23,6–38,2 % Rücklauf von Welle 3',5:'0,618–1 × Welle 1',6:'38,2–50 % Rücklauf des Impulses',7:'50–78,6 % Erholung von Welle A',8:'Welle C = 1–1,618 × Welle A'};
-function boxFor(j,v,d,cur){v=v.map(Math.log);if(cur!=null)cur=Math.log(cur);const L=(a,b)=>Math.abs(v[b]-v[a]);let r,note=BOXN[j];
- if(j===2)r=[v[1]-d*0.5*L(0,1),v[1]-d*0.786*L(0,1)];
- else if(j===3){r=[v[2]+d*1.618*L(0,1),v[2]+d*2*L(0,1)];if(cur!=null&&d*(cur-r[1])>0){r=[v[2]+d*2*L(0,1),v[2]+d*2.618*L(0,1)];note='2–2,618 × Welle 1 (verlängerte Welle 3)'}}
- else if(j===4){r=[v[3]-d*0.236*L(2,3),v[3]-d*0.382*L(2,3)];const lim=v[1]+d*0.02*L(0,1);r=r.map(p=>d*(p-lim)<0?lim:p)}
- else if(j===5){r=[v[4]+d*0.618*L(0,1),v[4]+d*L(0,1)];if(cur!=null&&d*(cur-r[1])>0){r=[v[4]+d*L(0,1),v[4]+d*1.618*L(0,1)];note='1–1,618 × Welle 1 (verlängerte Welle 5)'}}
- else if(j===6)r=[v[5]-d*0.382*L(0,5),v[5]-d*0.5*L(0,5)];
- else if(j===7)r=[v[6]+d*0.5*L(5,6),v[6]+d*0.786*L(5,6)];
- else if(j===8)r=[v[7]-d*L(5,6),v[7]-d*1.618*L(5,6)];
+function boxFor(j,v,d,cur){let r,note=BOXN[j];const W1=f=>fZiel(v[2],v[0],v[1],f,d),W5=f=>fZiel(v[4],v[0],v[1],f,d);
+ if(j===2)r=[fRet(v[0],v[1],0.5),fRet(v[0],v[1],0.786)];
+ else if(j===3){r=[W1(1.618),W1(2)];if(cur!=null&&d*(cur-r[1])>0){r=[W1(2),W1(2.618)];note='2–2,618 × Welle 1 (verlängerte Welle 3)'}}
+ else if(j===4){r=[fRet(v[2],v[3],0.236),fRet(v[2],v[3],0.382)];const lim=v[1]+d*0.02*Math.abs(v[1]-v[0]);r=r.map(p=>d*(p-lim)<0?lim:p)}
+ else if(j===5){r=[W5(0.618),W5(1)];if(cur!=null&&d*(cur-r[1])>0){r=[W5(1),W5(1.618)];note='1–1,618 × Welle 1 (verlängerte Welle 5)'}}
+ else if(j===6)r=[fRet(v[0],v[5],0.382),fRet(v[0],v[5],0.5)];
+ else if(j===7)r=[fRet(v[5],v[6],0.5),fRet(v[5],v[6],0.786)];
+ else if(j===8)r=[fLin(v[7],v[5],v[6],1,-d),fLin(v[7],v[5],v[6],1.618,-d)];
  else return null;
- r=r.map(Math.exp);if(!r.every(p=>p>0&&isFinite(p)))return null;
+ if(!r.every(p=>p>0&&isFinite(p)))return null;
+ if((j===3||j===5)&&d<0)note+=PROZ;
  const corr=j%2===0,up=(j%2===1)===(d>0);
  return{j,lbl:LBL[j],lo:Math.min(...r),hi:Math.max(...r),corr,up,note,kind:corr?(d>0?'buy':'sell'):'target',name:corr?(d>0?'Kaufzone':'Verkaufszone'):'Zielbox'}}
 function planOf(c,w,piv,px,pr){if(!c||!w)return null;const d=c.d,lp=c.pts[c.n],k=w.k;if(k>8)return null;
@@ -124,9 +131,9 @@ function pFresh(B,up,dx){if(!B)return null;const L=B.SW.filter(s=>s.up===up);ret
    AAPL, QQQ, BTC und EUR/USD, über Kreuz geprüft (gelernt auf der einen Gruppe, geprüft auf der anderen).
    Schlüssel: Ebene (M Tag, m Stunde) + R laufende Box / N nächste Box + c Kauf-/Verkaufszone / t Zielbox; F = weiter über die Box, wenn schon drin.
    Weiter über die Box, solange sie noch nicht erreicht ist: Rohwert, der passte im Test besser.
-   Seit die Wellen prozentual gemessen werden, ist MRt neu eingepasst (die alten Werte waren für RKLB, QBTS, Airbus und QNC schlechter
-   als der Rohwert); die übrigen Schlüssel passten auch mit den neuen Boxen weiter. */
-const KAL={MRc:[1.35,1.28],MRt:[0.34,0.85],MNc:[0.94,0.31],MNt:[-0.69,0.61],mRc:[0.43,0.96],mRt:[0.57,0.96],mNc:[0.57,0.5],mNt:[-0.6,0.79],MF:[0.84,1.22],mF:[0.65,0.79]};
+   Seit Zielboxen nur noch nach unten prozentual gemessen werden, gilt für MRt wieder der Wert für die klassischen Boxen; er passte
+   im Rückblick besser als der Rohwert und als der Wert für durchweg prozentuale Boxen (Brier 0,146 statt 0,153 bzw. 0,199 statt 0,213). */
+const KAL={MRc:[1.35,1.28],MRt:[1.17,1.2],MNc:[0.94,0.31],MNt:[-0.69,0.61],mRc:[0.43,0.96],mRt:[0.57,0.96],mNc:[0.57,0.5],mNt:[-0.6,0.79],MF:[0.84,1.22],mF:[0.65,0.79]};
 const logit=p=>{p=Math.min(0.98,Math.max(0.02,p));return Math.log(p/(1-p))},kal=(k,p)=>{const c=KAL[k];return c&&p<1?1/(1+Math.exp(-(c[0]+c[1]*logit(p)))):p};
 function boxOdds(pl,B,px,deg){if(!pl||!B||!pl.boxes.length)return;const b=pl.boxes[0],cur=pl.cur;deg=deg==='M'?'M':'m';
  if(cur!=null&&cur>0){const up=b.up,tol=0.15*(b.hi-b.lo),near=up?b.lo:b.hi,far=up?b.hi+tol:b.lo-tol,past=p=>up?cur>=p:cur<=p,dist=p=>Math.abs(Math.log(p/cur)),pb=Math.abs(Math.log(cur/px))/B.TL;
@@ -275,5 +282,5 @@ function stSum(S){const grp=f=>{const L=S.ev.filter(e=>f(e)&&e.r!==0),B=L.filter
  const out={};for(const ty of['conf','next','target']){out[ty]=grp(e=>e.type===ty);out[ty+'T']=grp(e=>e.type===ty&&e.trend===1);out[ty+'X']=grp(e=>e.type===ty&&e.trend!==1)}
  const H=S.H;return{res:out,from:H[Math.min(1000,H.length-1)].t,to:H[H.length-1].t,evals:S.evals,days:Math.round((H.length-1000)/S.bpd)}}
 
-return{sma,ema,rsi,atr,toDaily,to4h,futTimes,zigzag,LBL,boxFor,proj,analyze,last,DAY,candles,history,swings,pExt,pFresh,BANDS,KAL,advice,stInit,stStep,stSum};
+return{sma,ema,rsi,atr,toDaily,to4h,futTimes,zigzag,LBL,boxFor,proj,fib,analyze,last,DAY,candles,history,swings,pExt,pFresh,BANDS,KAL,advice,stInit,stStep,stSum};
 })();
