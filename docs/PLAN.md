@@ -1,6 +1,6 @@
 # Morgenanalyse – Plan
 
-Stand: 07.12.2026 · Status: **E1–E5 entschieden wie empfohlen (07.12.2026)**, Phase 1 umgesetzt und geprüft auf dem Zweig `morgenanalyse` (offene Punkte am Ende von Abschnitt 7), Phase 2 ausgearbeitet (Abschnitt 8) und in Arbeit · Anforderungen im Wortlaut: Anhang A
+Stand: 08.12.2026 · Status: **E1–E5 entschieden wie empfohlen (07.12.2026)**, Phase 1 und 2 umgesetzt und geprüft auf dem Zweig `morgenanalyse` (offene Punkte am Ende von Abschnitt 7 und 8), Abnahme von Phase 2 mit dem Probelauf steht aus · Anforderungen im Wortlaut: Anhang A
 
 > Für die Umsetzung, auch durch einen KI-Agenten: Phasen nacheinander, Aufgaben der Reihe nach, jede Aufgabe testgetrieben (erst der Test, dann der Code) und mit eigenem Commit. Nach jeder Phase prüft der Nutzer das Ergebnis, bevor die nächste beginnt. Schritte als Checkboxen (`- [ ]`).
 
@@ -1120,6 +1120,27 @@ def test_speichern_auch_nach_fehlschlag():  # if enthält always()
 - [ ] **Schritte 4–5:** grün → Commit „Morgenanalyse: Vorlage der GitHub Action für das Daten-Repo“.
 
 **Abnahme Phase 2:** Du richtest das Daten-Repo nach dem README ein und startest den Probelauf mit RKLB. Danach wartest du einen automatischen Lauf ab. Die Laufdateien prüfen wir gemeinsam.
+
+### Stand nach Phase 2 (Abschlussprüfung)
+
+Umgesetzt und von einem unabhängigen Durchgang geprüft; 261 Tests, alle ohne Netz. Abweichungen vom Plan:
+- **Workflow:** Das Daten-Repo wird mit dem Zweignamen ausgecheckt. So sieht ein wartender oder neu gestarteter Lauf den Stand seines Vorgängers. Der Job darf 60 statt 30 Minuten laufen; jeder Schritt hat ein eigenes Zeitlimit, damit „Speichern“ und „Commit und Push“ immer laufen. Die Schritte starten Python mit `-I`. Knopfläufe ohne Kennung heißen „Morgenanalyse von Hand“.
+- **Modell:** Die Variable `KI_MODELL` (z. B. `sonnet`) ersetzt `opus`, falls dein Abo Opus in Claude Code nicht enthält.
+- **KI-Cache:** Die Eingabe für Claude enthält keinen Euro-Kurs mehr. Er folgt dem minütlichen Wechselkurs und verhinderte jeden Cache-Treffer.
+- **Zeitplan:** Mit 04:17 und 05:17 UTC startet der Morgenlauf im Winter schon um 05:17 Uhr Berliner Zeit, im Sommer um 06:17 Uhr. Die Daten sind dieselben (US-Schluss vom Vorabend).
+
+Beim Probelauf prüfen: ob Claude Code mit `--tools ""` und `--json-schema` ein `structured_output` liefert, welches Modell `modelUsage` meldet und wie lange der Lauf dauert.
+
+Vor Phase 3 zu entscheiden: Die Bilanz zeigt bisher die Ampel-Farben am 10-Tage-Horizont (Aufgabe 2.7). Abschnitt 1, E4 und Aufgabe 3.5 erwarten sie auch nach 5 und 20 Tagen und je KI-Sicht. Die Daten dafür liegen schon in der Historie und den Laufdateien.
+
+Kleinere Punkte, noch nicht behoben:
+- Ein mitten in der Antwort abgerissener Abruf (`IncompleteRead`) bricht den Datenschritt für alle Aktien ab; der zweite Zeitplan holt es nach.
+- Claude Code wird ohne feste Version installiert.
+- Fehlertexte von Claude Code (bis 300 Zeichen) landen ungefiltert in der Laufdatei; vorsorglich den Token-Wert ersetzen.
+- „Heute schon gelaufen“ zählt auch einen vollen Handlauf zwischen 0 Uhr und dem Zeitplan; der Morgenlauf bleibt dann von gestern. Für „Geändert seit dem Morgenlauf“ in Phase 3 wichtig.
+- Die Tageskerze gilt genau um 16:00 Uhr New York als fertig; eine Karenz von einigen Minuten wäre sicherer.
+- Ein unlesbares `aktuell.json` wird ohne Sicherungskopie neu angelegt.
+- „Start prüfen“ läuft erst nach der Installation von Claude Code; jeder abgelehnte Start kostet 1–2 Actions-Minuten.
 
 ---
 
