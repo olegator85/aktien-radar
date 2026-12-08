@@ -1131,7 +1131,12 @@ Umgesetzt und von einem unabhängigen Durchgang geprüft; 261 Tests, alle ohne N
 
 Beim Probelauf prüfen: ob Claude Code mit `--tools ""` und `--json-schema` ein `structured_output` liefert, welches Modell `modelUsage` meldet und wie lange der Lauf dauert.
 
-Vor Phase 3 zu entscheiden: Die Bilanz zeigt bisher die Ampel-Farben am 10-Tage-Horizont (Aufgabe 2.7). Abschnitt 1, E4 und Aufgabe 3.5 erwarten sie auch nach 5 und 20 Tagen und je KI-Sicht. Die Daten dafür liegen schon in der Historie und den Laufdateien.
+**Entschieden (08.12.2026): Die Bilanz reicht zwei Jahre zurück.**
+- Echte Empfehlungen gibt es erst ab dem ersten Lauf. Deshalb wird die Regel-Ampel für die zwei Jahre davor nachgerechnet: an jedem Handelstag ohne Vorwissen, wie im Walk-forward-Backtest (`signale_walk_forward`, neu geschätzt alle 21 Tage).
+- Je Farbe und für 5, 10 und 20 Tage zeigt sie Anzahl, mittlere Rendite und die Anteile über und unter den Schwellen.
+- Claudes Einschätzung lässt sich nicht nachrechnen, ohne Claude für jeden Tag zu fragen (rund 1.500 Aufrufe). Sie bekommt ihre Bilanz ab dem ersten Lauf.
+- Die echten Empfehlungen zählen getrennt vom Rückblick, nach 5, 10 und 20 Tagen und je Regel-Ampel und KI-Sicht, ebenfalls höchstens zwei Jahre zurück.
+- Aufeinanderfolgende Tage überlappen sich stark. Die Ansicht sagt das dazu (Wissenseintrag „unabhängige Fälle“).
 
 Kleinere Punkte, noch nicht behoben:
 - Ein mitten in der Antwort abgerissener Abruf (`IncompleteRead`) bricht den Datenschritt für alle Aktien ab; der zweite Zeitplan holt es nach.
@@ -1152,7 +1157,7 @@ Kleinere Punkte, noch nicht behoben:
 | **3.2** | **Datenzugriff** | `app.js` | `gh(pfad)` gegen `api.github.com`, `ladeAktuell()`, `ladeLauf(id)`, `ladeHistorie()`. Die letzte geladene Fassung bleibt für den Offline-Fall gespeichert. Fehlertexte auf Deutsch (401, 404, Netz). |
 | **3.3** | **Ansicht „Morgen“** (neuer Reiter) | `index.html`, `app.js` | „Stand: TT.MM., hh:mm · automatisch/manuell“. Banner „Letzter Lauf fehlgeschlagen … angezeigt wird der Stand vom …“. Je Aktie eine Karte, siehe unten. |
 | **3.4** | **Knopf „Jetzt neu analysieren“** | `app.js` | Auswahl „alle“ oder „nur diese Aktie“. Der Knopf startet `workflow_dispatch`, findet den Lauf über `anfrage` und fragt die Schritte über die Jobs-API ab. Fortschritt: „Daten laden… Rechnen… KI-Auswertung… Speichern…“. Während eines Laufs und der Abklingzeit gesperrt. Danach lädt die Ansicht neu. |
-| **3.5** | **Historie und Treffsicherheit** | `app.js` | Liste aller Empfehlungen mit Ergebnis nach 5, 10 und 20 Tagen. Zusammenfassung aus `bilanz.json`, getrennt nach Regel-Ampel und Claudes Einschätzung. |
+| **3.5** | **Historie und Treffsicherheit** | `morgen/bilanz.py`, `config/morgen.json`, `app.js` | Bilanz der letzten zwei Jahre (`bilanz_jahre: 2`): Rückblick der Regel-Ampel, nachgerechnet ohne Vorwissen, und die echten Empfehlungen ab dem ersten Lauf, je nach 5, 10 und 20 Tagen und getrennt nach Regel-Ampel und Claudes Einschätzung. Dazu die Liste aller Empfehlungen mit Ergebnis. Siehe „Entschieden“ am Ende von Abschnitt 8. |
 | **3.6** | **Wissen** | `glossar.js` | Einträge zu Basisrate, 95-%-Bereich, unabhängigen Fällen, Walk-forward, Drawdown und Morgenanalyse |
 | **3.7** | **Prüfung** | – | Browser-Test mit nachgebauter GitHub-API: Breiten 360, 412 und 768, Dunkelmodus, Fehler-Banner, Änderungs-Hervorhebung, Fortschritt, Zustand ohne Token |
 
