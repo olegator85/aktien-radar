@@ -1,0 +1,127 @@
+# Morgenanalyse des Wellen-Radars: werktags früh nach Zeitplan und auf Knopfdruck.
+# Vorlage aus dem App-Repo (vorlagen/daten-repo/); gehört ins private Daten-Repo. Einrichtung: README.md.
+name: Morgenanalyse
+run-name: Morgenanalyse ${{ inputs.anfrage || (github.event_name == 'schedule' && 'automatisch' || 'von Hand') }}
+
+on:
+  schedule:
+    # GitHub rechnet in UTC: 04:17 und 05:17 UTC sind im Winter 05:17 und 06:17 Uhr, im Sommer 06:17 und
+    # 07:17 Uhr Berliner Zeit. Nach einem vollständigen Lauf endet der zweite Termin mit „Heute schon gelaufen“.
+    - cron: "17 4 * * 1-5"
+    - cron: "17 5 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      symbole:
+        description: "„alle“ oder Symbole mit Komma, z. B. RKLB,QBTS"
+        type: string
+        default: alle
+      anfrage:
+        description: "Kennung des Knopfdrucks (setzt das Dashboard)"
+        type: string
+        default: ""
+
+# nie zwei Läufe gleichzeitig; ein weiterer Start wartet, statt den laufenden abzubrechen
+concurrency:
+  group: morgenanalyse
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  morgenanalyse:
+    runs-on: ubuntu-latest
+    # die Summe der Schrittlimits bleibt darunter: „Speichern“ und „Commit und Push“ laufen immer
+    timeout-minutes: 60
+    steps:
+      - name: Daten-Repo auschecken
+        uses: actions/checkout@v7
+
+      - name: App auschecken
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ github.repository_owner }}/aktien-radar
+          ref: ${{ vars.APP_REF || 'main' }}
+          path: app
+          persist-credentials: false
+
+      - name: Python einrichten
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Node einrichten
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Abhängigkeiten installieren
+        timeout-minutes: 10
+        run: |
+          pip install -q -e "./app[ki]"
+          npm install -g --no-fund --no-audit @anthropic-ai/claude-code
+          claude --version
+
+      # Werte aus dem Knopf gehen nur über env in die Skripte, nie als Ausdruck in run:
+      - name: Start prüfen
+        id: start
+        timeout-minutes: 3
+        env:
+          AUSLOESER: ${{ github.event_name == 'schedule' && 'auto' || 'manuell' }}
+          SYMBOLE: ${{ inputs.symbole || 'alle' }}
+          ANFRAGE: ${{ inputs.anfrage }}
+        run: python -I -m morgen schritt start --ordner arbeit --daten . --ausloeser="$AUSLOESER" --symbole="$SYMBOLE" --anfrage="$ANFRAGE"
+
+      - name: Daten laden
+        if: steps.start.outputs.lauf == 'ja'
+        timeout-minutes: 10
+        env:
+          TWELVEDATA_KEY: ${{ secrets.TWELVEDATA_KEY }}
+          FINNHUB_KEY: ${{ secrets.FINNHUB_KEY }}
+        run: python -I -m morgen schritt daten --ordner arbeit --daten .
+
+      - name: Rechnen
+        if: steps.start.outputs.lauf == 'ja'
+        timeout-minutes: 5
+        run: python -I -m morgen schritt rechnen --ordner arbeit --daten .
+
+      - name: KI-Auswertung
+        if: steps.start.outputs.lauf == 'ja'
+        timeout-minutes: 20
+        env:
+          KI_WEG: ${{ vars.KI_WEG }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: python -I -m morgen schritt ki --ordner arbeit --daten .
+
+      # auch nach einem Fehlschlag: der Lauf wird mit seinen Fehlern vermerkt
+      - name: Speichern
+        id: speichern
+        if: always() && steps.start.outputs.lauf == 'ja'
+        timeout-minutes: 3
+        run: python -I -m morgen schritt speichern --ordner arbeit --daten .
+
+      - name: Commit und Push
+        if: always() && steps.start.outputs.lauf == 'ja'
+        timeout-minutes: 3
+        env:
+          LAUF_ID: ${{ steps.speichern.outputs.id }}
+          LAUF_STATUS: ${{ steps.speichern.outputs.status }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Nichts zu speichern"
+            exit 0
+          fi
+          git commit -q -m "Lauf ${LAUF_ID:-unbekannt} (${LAUF_STATUS:-abgebrochen})"
+          for versuch in 1 2 3; do
+            if git pull --rebase -q && git push -q; then
+              exit 0
+            fi
+            git rebase --abort 2>/dev/null || true
+            sleep $((versuch * 10))
+          done
+          echo "::error title=Commit und Push::Lauf nach drei Versuchen nicht gespeichert"
+          exit 1

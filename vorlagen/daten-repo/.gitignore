@@ -1,0 +1,5 @@
+# Arbeitsordner des laufenden Laufs und die von der Action ausgecheckte App
+arbeit/
+app/
+# Reste einer abgebrochenen Schreibaktion (die Ablage schreibt erst <datei>.neu, dann benennt sie um)
+*.neu
