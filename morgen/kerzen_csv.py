@@ -6,6 +6,7 @@ Zahlen werden mit voller Genauigkeit geschrieben, Lesen und Schreiben ergeben al
 from __future__ import annotations
 
 import csv
+import os
 from datetime import date
 from pathlib import Path
 
@@ -35,13 +36,23 @@ def lies_csv(pfad: Path | str) -> list[Bar]:
 
 
 def schreibe_csv(pfad: Path | str, bars: list[Bar]) -> None:
-    """Kerzen als CSV mit voller Genauigkeit (repr der Zahlen)."""
-    with open(pfad, "w", newline="", encoding="utf-8") as f:
-        schreiber = csv.writer(f, lineterminator="\n")
-        schreiber.writerow((*SPALTEN, "vorlaeufig"))
-        for b in bars:
-            schreiber.writerow((b.datum, *(repr(float(x)) for x in (b.o, b.h, b.l, b.c, b.v)),
-                                "1" if b.vorlaeufig else "0"))
+    """Kerzen als CSV mit voller Genauigkeit (repr der Zahlen).
+
+    Erst in `<datei>.neu`, dann umbenennen: ein Abbruch hinterlässt nie eine halbe Datei, die alte bleibt heil.
+    """
+    pfad = Path(pfad)
+    neu = pfad.with_name(pfad.name + ".neu")
+    try:
+        with open(neu, "w", newline="", encoding="utf-8") as f:
+            schreiber = csv.writer(f, lineterminator="\n")
+            schreiber.writerow((*SPALTEN, "vorlaeufig"))
+            for b in bars:
+                schreiber.writerow((b.datum, *(repr(float(x)) for x in (b.o, b.h, b.l, b.c, b.v)),
+                                    "1" if b.vorlaeufig else "0"))
+        os.replace(neu, pfad)
+    except BaseException:
+        neu.unlink(missing_ok=True)
+        raise
 
 
 def zuschneiden(bars: list[Bar], ab_datum: str, jahre: int) -> list[Bar]:

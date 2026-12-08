@@ -39,6 +39,8 @@ class ClaudeCodeAufruf:
 
     def frage(self, system: str, eingabe: str, schema: dict) -> Antwort:
         umgebung = {k: v for k, v in os.environ.items() if k not in _API_VARIABLEN}
+        if "CLAUDE_CODE_OAUTH_TOKEN" in umgebung:  # ohne einen beim Einfügen mitgerutschten Zeilenumbruch
+            umgebung["CLAUDE_CODE_OAUTH_TOKEN"] = umgebung["CLAUDE_CODE_OAUTH_TOKEN"].strip()
         with tempfile.TemporaryDirectory(prefix="ki-") as leer:
             try:
                 lauf = self._starte(self.argumente(system, schema), input=eingabe, capture_output=True, text=True,

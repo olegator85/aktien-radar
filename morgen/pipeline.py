@@ -17,7 +17,7 @@ import subprocess
 import tempfile
 import time
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -45,6 +45,7 @@ SCHRITTE = ("daten", "rechnen", "ki", "speichern")
 ANMELDEFEHLER = frozenset({ABO_FEHLER, SCHLUESSEL_FEHLER})
 KEIN_TD_SCHLUESSEL = "Kein Twelve-Data-Schlüssel: Secret TWELVEDATA_KEY fehlt"
 FX_DATEI = "fx_USD_EUR.json"
+MODELL_MUSTER = re.compile(r"[A-Za-z0-9][A-Za-z0-9._\-\[\]]{0,63}")  # Alias (sonnet) oder Kennung
 MAX_ANFRAGE = 200
 WURZEL = Path(__file__).resolve().parent.parent
 _ARBEITSDATEIEN = ("lauf.json", "daten.json", "kern.json", "ki.json")
@@ -86,20 +87,29 @@ def _code() -> str:
 
 
 def umgebung_aus(daten: Path, env: Mapping[str, str]) -> Umgebung:
-    """Umgebung aus Umgebungsvariablen: TWELVEDATA_KEY, FINNHUB_KEY und KI_WEG (abo, api, aus).
+    """Umgebung aus Umgebungsvariablen: TWELVEDATA_KEY, FINNHUB_KEY, KI_WEG (abo, api, aus) und KI_MODELL.
 
     Ohne KI_WEG gilt abo, wenn CLAUDE_CODE_OAUTH_TOKEN gesetzt ist, sonst api mit ANTHROPIC_API_KEY, sonst aus.
+    KI_MODELL ersetzt das Modell der Konfiguration (z. B. sonnet, wenn das Abo Opus in Claude Code nicht enthält).
+    Werte werden ohne umgebenden Leerraum gelesen: beim Einfügen eines Secrets rutscht leicht ein Zeilenumbruch mit.
     """
+    def wert(name: str) -> str:
+        return (env.get(name) or "").strip()
+
     k = lade_konfig(STANDARD_KONFIG)
-    gewaehlt = (env.get("KI_WEG") or "").strip().lower()
+    modell = wert("KI_MODELL")
+    if modell:
+        if not MODELL_MUSTER.fullmatch(modell):
+            raise ValueError(f"KI_MODELL muss ein Modellname wie sonnet oder opus sein, nicht {modell!r}")
+        k = replace(k, ki=replace(k.ki, modell=modell))
+    gewaehlt = wert("KI_WEG").lower()
     if gewaehlt and gewaehlt not in KI_WEGE:
         raise ValueError(f"KI_WEG muss abo, api oder aus sein, nicht {gewaehlt!r}")
-    weg = gewaehlt or ("abo" if env.get("CLAUDE_CODE_OAUTH_TOKEN") else
-                       "api" if env.get("ANTHROPIC_API_KEY") else "aus")
+    weg = gewaehlt or ("abo" if wert("CLAUDE_CODE_OAUTH_TOKEN") else "api" if wert("ANTHROPIC_API_KEY") else "aus")
     ki, hinweis = None, None
     if weg == "abo":
         ki = ClaudeCodeAufruf(k.ki.modell, k.ki.effort)
-    elif weg == "api" and not env.get("ANTHROPIC_API_KEY"):
+    elif weg == "api" and not wert("ANTHROPIC_API_KEY"):
         hinweis = "KI_WEG=api, aber das Secret ANTHROPIC_API_KEY fehlt"
     elif weg == "api":
         try:
@@ -108,14 +118,14 @@ def umgebung_aus(daten: Path, env: Mapping[str, str]) -> Umgebung:
             hinweis = "KI über die API nicht möglich: Paket anthropic fehlt (pip install -e '.[ki]')"
         else:
             ki = ApiAufruf(k.ki.modell, k.ki.effort, k.ki.preise_usd_je_mio_token,
-                           client=anthropic.Anthropic(api_key=env["ANTHROPIC_API_KEY"]))
+                           client=anthropic.Anthropic(api_key=wert("ANTHROPIC_API_KEY")))
     elif gewaehlt:
         hinweis = "KI-Auswertung ausgeschaltet (KI_WEG=aus)"
     else:
         hinweis = "Keine KI-Anmeldung: weder CLAUDE_CODE_OAUTH_TOKEN noch ANTHROPIC_API_KEY ist gesetzt"
-    td = env.get("TWELVEDATA_KEY") or ""
+    td = wert("TWELVEDATA_KEY")
     return Umgebung(Path(daten), k, lade_kalender(), TwelveData(td) if td else None,
-                    Finnhub(env.get("FINNHUB_KEY") or None), ki, _code(), hinweis)
+                    Finnhub(wert("FINNHUB_KEY") or None), ki, _code(), hinweis)
 
 
 # ---------- Arbeitsordner ----------

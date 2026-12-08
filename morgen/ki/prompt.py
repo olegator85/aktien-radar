@@ -37,6 +37,9 @@ def eingabe_text(symbol: str, aktie_kern: dict, ki_eingaben: dict) -> str:
     """Eingabe für Claude: kurzer Rahmen plus kanonisches JSON (gleiche Daten → gleicher Text → Cache-Treffer)."""
     news = [{k: n.get(k, "") for k in ("titel", "quelle", "datum", "zusammenfassung")}
             for n in ki_eingaben.get("news", [])]
-    daten = {"symbol": symbol, "kern": _ohne_listen(aktie_kern), "news": news,
+    kern = _ohne_listen(aktie_kern)
+    if isinstance(kern.get("kurs"), dict):  # der Euro-Kurs folgt minütlich USD/EUR: für die Einordnung ohne Belang,
+        kern["kurs"] = {k: v for k, v in kern["kurs"].items() if k != "eur"}  # würde aber jeden Cache-Treffer verhindern
+    daten = {"symbol": symbol, "kern": kern, "news": news,
              "termine": ki_eingaben.get("termine", []), "hinweise": ki_eingaben.get("hinweise", [])}
     return _RAHMEN + kanonisch(daten).decode("utf-8")

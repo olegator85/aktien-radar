@@ -81,7 +81,7 @@ def test_nie_parallel_und_nur_schreibrecht_auf_inhalte():
 def test_schritte_in_reihenfolge():
     s = schritte()
     assert [x.get("name") for x in s[-6:]] == PIPELINE
-    assert s[0]["uses"] == "actions/checkout@v7" and "with" not in s[0]  # das Daten-Repo, mit Schreibrecht für den Push
+    assert s[0]["uses"] == "actions/checkout@v7"  # das Daten-Repo, mit Schreibrecht für den Push
     assert s[1]["uses"] == "actions/checkout@v7"
     assert s[1]["with"] == {"repository": "${{ github.repository_owner }}/aktien-radar",
                             "ref": "${{ vars.APP_REF || 'main' }}", "path": "app", "persist-credentials": False}
@@ -97,6 +97,14 @@ def test_schritte_in_reihenfolge():
     assert [a.name for a in gelesen] == ["start", "daten", "rechnen", "ki", "speichern"]
     assert all(a.befehl == "schritt" and a.ordner == Path("arbeit") and a.daten == Path(".") for a in gelesen)
     assert schritt("Start prüfen")["id"] == "start" and schritt("Speichern")["id"] == "speichern"
+
+
+def test_daten_repo_wird_beim_jobstart_frisch_ausgecheckt():
+    # Ohne ref checkt actions/checkout den Commit vom Auslösen aus. Ein Lauf, der in der Warteschlange stand
+    # (Doppeltipp, zwei Aktien kurz nacheinander, verspäteter Zeitplan) oder neu gestartet wird, läse dann ein
+    # altes aktuell.json: Abklingzeit und „Heute schon gelaufen“ griffen nicht, und der Push scheiterte am Konflikt.
+    # Mit dem Namen des Zweigs holt checkout dessen Stand beim Start des Jobs.
+    assert schritte()[0]["with"] == {"ref": "${{ github.ref_name }}"}
 
 
 def test_keine_eingaben_direkt_im_skript():
@@ -133,6 +141,8 @@ def test_schluessel_nur_aus_secrets_und_nur_wo_noetig():
                 assert wert == f"${{{{ secrets.{name} }}}}"
                 gefunden.setdefault(s["name"], set()).add(name)
     assert gefunden == SECRETS
+    assert {k: v for k, v in schritt("KI-Auswertung")["env"].items() if "vars." in v} == \
+        {"KI_WEG": "${{ vars.KI_WEG }}", "KI_MODELL": "${{ vars.KI_MODELL }}"}
     text = WORKFLOW.read_text(encoding="utf-8")
     assert text.count("secrets.") == 4  # sonst nirgends: nicht in run, with oder if und nicht auf Job-Ebene
     assert "GITHUB_TOKEN" not in text and "github.token" not in text
@@ -173,7 +183,8 @@ def test_vorlage_gitignore_und_readme():
     assert {"arbeit/", "app/"} <= set(ignoriert)
     readme = (VORLAGE / "README.md").read_text(encoding="utf-8")
     for text in ("aktien-radar-daten", "vorlagen/daten-repo/", "TWELVEDATA_KEY", "FINNHUB_KEY",
-                 "CLAUDE_CODE_OAUTH_TOKEN", "claude setup-token", "APP_REF", "`morgenanalyse`", "`RKLB`"):
+                 "CLAUDE_CODE_OAUTH_TOKEN", "claude setup-token", "APP_REF", "`morgenanalyse`", "`RKLB`",
+                 "`KI_MODELL`", "`sonnet`"):
         assert text in readme, text
 
 
@@ -192,14 +203,15 @@ def test_lauf_mit_den_umgebungen_der_workflow_schritte(tmp_path, monkeypatch):
     monkeypatch.setattr(kommandozeile, "jetzt", lambda: JETZT)
     monkeypatch.chdir(tmp_path)  # wie in der Action: das Daten-Repo ist der Arbeitsordner
     werte = {"${{ github.event_name == 'schedule' && 'auto' || 'manuell' }}": "auto",
-             "${{ inputs.symbole || 'alle' }}": "alle", "${{ inputs.anfrage }}": "", "${{ vars.KI_WEG }}": ""}
+             "${{ inputs.symbole || 'alle' }}": "alle", "${{ inputs.anfrage }}": "", "${{ vars.KI_WEG }}": "",
+             "${{ vars.KI_MODELL }}": ""}
     ausgaben = {}
     for name in PIPELINE[:-1]:
         s = schritt(name)
         if "if" in s:
             assert ausgaben["start"]["lauf"] == "ja"
         env = {k: f"geheim-{k}" if v.startswith("${{ secrets.") else werte[v] for k, v in (s.get("env") or {}).items()}
-        for k in ("TWELVEDATA_KEY", "FINNHUB_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "KI_WEG"):
+        for k in ("TWELVEDATA_KEY", "FINNHUB_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "KI_WEG", "KI_MODELL"):
             monkeypatch.delenv(k, raising=False)
         for k, v in env.items():
             monkeypatch.setenv(k, v)

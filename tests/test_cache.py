@@ -86,3 +86,25 @@ def test_keine_kerzen_ist_datenfehler(tmp_path):
     with pytest.raises(DatenFehler, match="RKLB"):
         aktualisiere(AKTIE, tmp_path, FalscheKurse({"RKLB": []}), "2026-12-07", 10)
     assert not (tmp_path / "RKLB_1d.csv").exists()
+
+
+def test_unlesbarer_cache_wird_neu_geladen(tmp_path):
+    # z. B. eine Datei, deren Schreiben abbrach: die Aktie darf nicht dauerhaft ausfallen
+    b = reihe(300, 1)
+    (tmp_path / "RKLB_1d.csv").write_text("datum,o,h,l,c,v,vorlaeufig\n2021-01-04,1.0,2", encoding="utf-8")
+    q = FalscheKurse({"RKLB": b})
+    bars, warnungen = aktualisiere(AKTIE, tmp_path, q, b[-1].datum, 10)
+    assert bars == b and lies_csv(tmp_path / "RKLB_1d.csv") == b
+    assert warnungen == ["Cache der Tageskerzen war unlesbar: Historie neu geladen"]
+    assert q.aufrufe == [("tageskerzen", "RKLB", zehn_jahre_vor(b[-1].datum))]
+
+
+def test_abgebrochenes_schreiben_laesst_die_alte_datei_heil(tmp_path):
+    pfad = tmp_path / "RKLB_1d.csv"
+    alt, neu = reihe(10, 1), reihe(20, 2)
+    schreibe_csv(pfad, alt)
+    kaputt = neu[:15] + [dataclasses.replace(neu[15], o="kein Kurs")] + neu[16:]
+    with pytest.raises(ValueError):
+        schreibe_csv(pfad, kaputt)
+    assert lies_csv(pfad) == alt
+    assert [p.name for p in tmp_path.iterdir()] == ["RKLB_1d.csv"]

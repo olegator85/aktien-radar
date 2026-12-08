@@ -156,6 +156,37 @@ def test_umgebung_aus_den_variablen(tmp_path, monkeypatch):
     assert isinstance(td.kurse, TwelveData) and td.news.key == "b"
 
 
+def test_schluessel_ohne_zeilenumbruch(tmp_path, monkeypatch):
+    # beim Einfügen am Handy rutscht leicht ein Leerzeichen oder Zeilenumbruch mit ins Secret
+    monkeypatch.setitem(sys.modules, "anthropic", types.SimpleNamespace(Anthropic=_FalscherClient))
+    u = umgebung_aus(tmp_path, {"TWELVEDATA_KEY": " td-schluessel\n", "FINNHUB_KEY": "fh-schluessel\n",
+                                "CLAUDE_CODE_OAUTH_TOKEN": "\n", "ANTHROPIC_API_KEY": "sk-schluessel\r\n"})
+    assert u.kurse._key == "td-schluessel" and u.news.key == "fh-schluessel"
+    assert u.ki.weg == "api" and u.ki._client.api_key == "sk-schluessel"  # ein Token aus Leerraum zählt nicht
+    nichts = umgebung_aus(tmp_path, {"TWELVEDATA_KEY": " ", "FINNHUB_KEY": "\n", "CLAUDE_CODE_OAUTH_TOKEN": " "})
+    assert nichts.kurse is None and nichts.news.key is None and nichts.ki is None
+
+
+def test_ki_modell_aus_der_variablen(tmp_path):
+    # Plan: „Opus, falls dein Abo es in Claude Code enthält, sonst Sonnet“ — umstellbar im Daten-Repo, ohne App-Änderung
+    u = umgebung_aus(tmp_path, {"CLAUDE_CODE_OAUTH_TOKEN": "x", "KI_MODELL": " sonnet\n"})
+    assert u.ki.modell == "sonnet" and u.konfig.ki.modell == "sonnet"  # auch der Schlüssel des KI-Caches
+    standard = umgebung_aus(tmp_path, {"CLAUDE_CODE_OAUTH_TOKEN": "x", "KI_MODELL": ""})
+    assert standard.ki.modell == standard.konfig.ki.modell == "opus"
+    with pytest.raises(ValueError, match="KI_MODELL"):
+        umgebung_aus(tmp_path, {"KI_MODELL": "sonnet bitte"})
+
+
+def test_anderer_wechselkurs_nutzt_die_ki_antwort_wieder(tmp_path):
+    ki = FalscheKi()
+    u = falsche_umgebung(tmp_path, falsche_kurse(), ki=ki)
+    fuehre_lauf_aus("auto", SYMBOLE, JETZT, u)
+    u.kurse = falsche_kurse(usd_eur=0.8615)  # der Knopf elf Minuten später: nur USD/EUR hat sich bewegt
+    datei = fuehre_lauf_aus("manuell", SYMBOLE, JETZT + timedelta(minutes=11), u)
+    assert datei["kern"]["fx"]["usd_eur"] == 0.8615 and datei["lauf"]["status"] == "ok"
+    assert ki.aufrufe == len(SYMBOLE)
+
+
 def test_api_ohne_paket_anthropic(tmp_path, monkeypatch):
     monkeypatch.setitem(sys.modules, "anthropic", None)  # import anthropic → ImportError
     u = umgebung_aus(tmp_path, {"ANTHROPIC_API_KEY": "x"})

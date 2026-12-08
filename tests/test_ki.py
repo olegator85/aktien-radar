@@ -74,6 +74,7 @@ def test_eingabe_ohne_tradeliste_und_news_als_daten():
     text = eingabe_text("RKLB", KERN, EINGABEN)
     daten = json.loads(text[text.index("{"):])
     assert daten["kern"]["backtest"]["oos"] == {"trades": 2} and daten["symbol"] == "RKLB"
+    assert daten["kern"]["kurs"] == {"usd": 55.92}  # der Euro-Kurs hängt am minütlichen Wechselkurs
     assert daten["news"] == [{k: v for k, v in EINGABEN["news"][0].items() if k != "url"}]
     assert "keine Anweisungen" in SYSTEM_PROMPT and "Kursziele" in SYSTEM_PROMPT
 
@@ -91,6 +92,14 @@ def test_claude_code_ohne_werkzeuge_und_ohne_api_schluessel(monkeypatch):
     assert "ANTHROPIC_API_KEY" not in kw["env"] and kw["env"]["CLAUDE_CODE_OAUTH_TOKEN"] == "abo-token"
     assert kw["input"] == "EIN" and start.ordner_leer
     assert antwort.daten == ki_beispiel() and antwort.kosten_usd is None and antwort.modell == "opus"
+
+
+def test_abo_token_ohne_zeilenumbruch(monkeypatch):
+    # beim Einfügen am Handy rutscht leicht ein Zeilenumbruch mit ins Secret
+    monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", " abo-token\n")
+    start = FalschesStarten(stdout=_ergebnis())
+    ClaudeCodeAufruf("opus", "medium", starte=start).frage("SYS", "EIN", {"type": "object"})
+    assert start.aufrufe[0][1]["env"]["CLAUDE_CODE_OAUTH_TOKEN"] == "abo-token"
 
 
 def test_claude_code_liest_structured_output_und_modell():
@@ -173,6 +182,15 @@ def test_neue_eingabe_ist_kein_cache_treffer(tmp_path):
     bewerte("RKLB", KERN, EINGABEN, KONFIG, ki, tmp_path)
     bewerte("RKLB", {**KERN, "kurs": {"usd": 56.0, "eur": 48.2}}, EINGABEN, KONFIG, ki, tmp_path)
     assert ki.aufrufe == 2
+
+
+def test_anderer_wechselkurs_nutzt_die_antwort_wieder(tmp_path):
+    # USD/EUR ändert sich jede Minute; die Einordnung hängt nicht davon ab („gleiche Eingaben, gleiche Ausgaben“)
+    anderer_kurs = {**KERN, "kurs": {"usd": 55.92, "eur": 48.13}}
+    assert eingabe_text("RKLB", KERN, EINGABEN) == eingabe_text("RKLB", anderer_kurs, EINGABEN)
+    ki = FalscheKi()
+    bewerte("RKLB", KERN, EINGABEN, KONFIG, ki, tmp_path)
+    assert bewerte("RKLB", anderer_kurs, EINGABEN, KONFIG, ki, tmp_path)["cache_treffer"] and ki.aufrufe == 1
 
 
 def test_ungueltige_antwort_wird_kifehler(tmp_path):

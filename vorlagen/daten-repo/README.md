@@ -35,4 +35,5 @@ Privates Daten-Repo des Wellen-Radars. Die GitHub Action „Morgenanalyse“ hol
 - **Nie zwei Läufe gleichzeitig:** Ein weiterer Start wartet, bis der laufende fertig ist. Kommt in der Zeit noch ein Start dazu, ersetzt er den wartenden.
 - **Abklingzeit:** Dieselbe Aktie lässt sich von Hand frühestens zehn Minuten nach ihrem letzten Lauf neu analysieren.
 - **Ohne Abo-Token** läuft die Analyse ohne KI-Einordnung (Status „teilweise“). Statt des Abos geht auch die API: das Secret `ANTHROPIC_API_KEY` und die Variable `KI_WEG` mit dem Wert `api` (das kostet API-Guthaben). `KI_WEG` mit dem Wert `aus` schaltet die KI ab.
+- **Modell:** Die KI nutzt Opus. Enthält dein Abo Opus in Claude Code nicht (die KI-Einordnung fehlt dann in jedem Lauf mit einer Fehlermeldung von Claude Code), legst du die Variable `KI_MODELL` mit dem Wert `sonnet` an.
 - **Abschalten:** Actions → Morgenanalyse → „…“ → „Disable workflow“.

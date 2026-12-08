@@ -34,8 +34,12 @@ jobs:
     # die Summe der Schrittlimits bleibt darunter: „Speichern“ und „Commit und Push“ laufen immer
     timeout-minutes: 60
     steps:
+      # mit dem Namen des Zweigs, nicht dem Commit vom Auslösen: ein Lauf, der in der Warteschlange stand oder neu
+      # gestartet wird, sieht so den Stand des Vorgängers (Abklingzeit, „Heute schon gelaufen“, kein Push-Konflikt)
       - name: Daten-Repo auschecken
         uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref_name }}
 
       - name: App auschecken
         uses: actions/checkout@v7
@@ -90,6 +94,7 @@ jobs:
         timeout-minutes: 20
         env:
           KI_WEG: ${{ vars.KI_WEG }}
+          KI_MODELL: ${{ vars.KI_MODELL }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: python -I -m morgen schritt ki --ordner arbeit --daten .

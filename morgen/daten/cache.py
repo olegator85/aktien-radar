@@ -4,6 +4,7 @@ Gespeichert werden nur fertige Tage (bis einschließlich `bis`), nie die laufend
 """
 from __future__ import annotations
 
+import csv
 from datetime import date
 from pathlib import Path
 
@@ -35,12 +36,17 @@ def _abweichung(alt: Bar, neu: Bar) -> float:
 def aktualisiere(aktie: Aktie, ordner: Path, quelle, bis: str, jahre: int) -> tuple[list[Bar], list[str]]:
     """Tageskerzen bis einschließlich `bis` aus dem Cache plus Nachladen; gibt (Kerzen, Warnungen) zurück.
 
-    Harte Datenfehler lösen ValueError aus; der Cache bleibt dann unverändert.
+    Harte Datenfehler lösen ValueError aus; der Cache bleibt dann unverändert. Ein unlesbarer Cache wird mit
+    Warnung neu geladen.
     """
     pfad = cache_pfad(ordner, aktie.symbol)
-    alt = lies_csv(pfad) if pfad.exists() else []
-    start = max(aktie.ab_datum, _jahre_vorher(bis, jahre))
     warnungen: list[str] = []
+    try:
+        alt = lies_csv(pfad) if pfad.exists() else []
+    except (OSError, ValueError, csv.Error):  # ein Cache ist entbehrlich: neu laden statt dauerhaft ausfallen
+        alt = []
+        warnungen.append("Cache der Tageskerzen war unlesbar: Historie neu geladen")
+    start = max(aktie.ab_datum, _jahre_vorher(bis, jahre))
 
     def lade(ab: str) -> list[Bar]:
         return [b for b in quelle.tageskerzen(aktie.symbol, ab) if b.datum <= bis]
